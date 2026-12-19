@@ -157,6 +157,28 @@ public sealed class ScreenHub(IScreens screens, IInputInjector input, ILogger<Sc
             case "move": { var (x, y) = At(); input.Move(x, y); break; }
             case "up": { var (x, y) = At(); input.Move(x, y); input.Button(MouseButton.Left, false); state.LeftDown = false; break; }
             case "scroll": { var (x, y) = At(); input.Scroll(x, y, (int)Math.Clamp(Num("dy", 0), -50, 50)); break; }
+            // Trackpad mode: relative moves and clicks where the cursor already is.
+            case "cursor":
+            {
+                var (x, y) = ScreenMath.MoveBy(screen, input.CursorPosition(), (int)Math.Clamp(Num("dx", 0), -4000, 4000), (int)Math.Clamp(Num("dy", 0), -4000, 4000));
+                input.Move(x, y);
+                break;
+            }
+            case "click":
+            {
+                var (x, y) = ScreenMath.MoveBy(screen, input.CursorPosition(), 0, 0);
+                var button = StreamJsonParser.Str(m, "button") == "right" ? MouseButton.Right : MouseButton.Left;
+                input.Click(x, y, button, (int)Math.Clamp(Num("count", 1), 1, 3));
+                break;
+            }
+            case "press": input.Button(MouseButton.Left, true); state.LeftDown = true; break;
+            case "release": input.Button(MouseButton.Left, false); state.LeftDown = false; break;
+            case "wheel":
+            {
+                var (x, y) = ScreenMath.MoveBy(screen, input.CursorPosition(), 0, 0);
+                input.Scroll(x, y, (int)Math.Clamp(Num("dy", 0), -50, 50));
+                break;
+            }
             case "text" when StreamJsonParser.Str(m, "text") is { Length: > 0 and <= 2000 } text: input.Text(text); break;
             case "key" when StreamJsonParser.Str(m, "key") is { } key: input.Key(key); break;
             case "settings":

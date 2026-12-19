@@ -11,6 +11,8 @@ public sealed partial class WindowsInputInjector : IInputInjector
     private const uint KeyUp = 0x0002, Unicode = 0x0004;
     private const int WheelDelta = 120;
 
+    public (int X, int Y) CursorPosition() => GetCursorPos(out var p) ? (p.X, p.Y) : (0, 0);
+
     public void Move(int x, int y)
     {
         var (ax, ay) = ToAbsolute(x, y);
@@ -96,4 +98,11 @@ public sealed partial class WindowsInputInjector : IInputInjector
 
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetCursorPos(out Point point);
 }

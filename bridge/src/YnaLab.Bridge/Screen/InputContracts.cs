@@ -4,6 +4,7 @@ public enum MouseButton { Left, Right, Middle }
 
 public interface IInputInjector
 {
+    (int X, int Y) CursorPosition();
     void Move(int x, int y);
     void Button(MouseButton b, bool down);
     void Click(int x, int y, MouseButton b, int count = 1);
@@ -33,6 +34,10 @@ public static class ScreenMath
         static double Clamp(double v) => double.IsNaN(v) ? 0.5 : Math.Clamp(v, 0, 1);
         return (s.X + (int)Math.Round(Clamp(nx) * (s.Width - 1)), s.Y + (int)Math.Round(Clamp(ny) * (s.Height - 1)));
     }
+
+    /// <summary>Trackpad-style move: from the current cursor by (dx, dy), kept inside the chosen screen.</summary>
+    public static (int X, int Y) MoveBy(ScreenInfo s, (int X, int Y) current, int dx, int dy) =>
+        (Math.Clamp(current.X + dx, s.X, s.X + s.Width - 1), Math.Clamp(current.Y + dy, s.Y, s.Y + s.Height - 1));
 }
 
 public static class KeyParser

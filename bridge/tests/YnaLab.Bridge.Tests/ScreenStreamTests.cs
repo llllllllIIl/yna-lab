@@ -9,8 +9,10 @@ namespace YnaLab.Bridge.Tests;
 public sealed class FakeInjector : IInputInjector
 {
     public readonly List<string> Calls = [];
+    public (int X, int Y) Cursor = (100, 100);
+    public (int X, int Y) CursorPosition() => Cursor;
     private void Add(string s) { lock (Calls) Calls.Add(s); }
-    public void Move(int x, int y) => Add($"move {x},{y}");
+    public void Move(int x, int y) { Cursor = (x, y); Add($"move {x},{y}"); }
     public void Button(MouseButton b, bool down) => Add($"button {b} {(down ? "down" : "up")}");
     public void Click(int x, int y, MouseButton b, int count = 1) => Add($"click {x},{y} {b} x{count}");
     public void Scroll(int x, int y, int deltaY) => Add($"scroll {x},{y} {deltaY}");
