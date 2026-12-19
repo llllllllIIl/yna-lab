@@ -1,0 +1,85 @@
+name: YNALab
+options:
+  bundleIdPrefix: com.ynalab
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+targets:
+  YNALab:
+    type: application
+    platform: iOS
+    sources:
+      - path: YNALab
+    info:
+      path: YNALab/Info.plist
+      properties:
+        CFBundleDisplayName: YNA Lab
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIUserInterfaceStyle: Dark
+        UIBackgroundModes: [audio]
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: YNA Lab si collega al programma sul tuo PC nella rete di casa.
+        NSMicrophoneUsageDescription: Il microfono serve per parlare con Claude durante la chiamata.
+        NSSpeechRecognitionUsageDescription: Il riconoscimento vocale trasforma quello che dici in testo per Claude.
+        NSAlarmKitUsageDescription: Le sveglie di YNA Lab suonano come una chiamata in arrivo.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ynalab.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    dependencies:
+      - target: YNALabScreen
+        embed: true
+  YNALabScreen:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: YNALabScreen
+    info:
+      path: YNALabScreen/Info.plist
+      properties:
+        CFBundleDisplayName: YNA Lab Schermo
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ynalab.app.screen
+  YNALabTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: YNALabTests
+    dependencies:
+      - target: YNALab
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ynalab.app.tests
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/YNALab.app/YNALab
+schemes:
+  YNALab:
+    build:
+      targets:
+        YNALab: all
+        YNALabTests: [test]
+    test:
+      targets: [YNALabTests]
