@@ -1,0 +1,100 @@
+name: iOS app
+
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+
+      - name: Test
+        id: test
+        continue-on-error: true
+        run: |
+          cd ios
+          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$SIM" || true
+          xcodebuild test -project YNALab.xcodeproj -scheme YNALab -destination "id=$SIM" \
+            -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO -quiet
+
+      - name: Test summary
+        if: always()
+        run: |
+          cd ios
+          [ -d TestResults.xcresult ] || exit 0
+          xcrun xcresulttool get test-results summary --path TestResults.xcresult --compact || true
+          xcrun xcresulttool get test-results tests --path TestResults.xcresult --compact > tests.json || true
+          python3 - <<'PY'
+          import json
+          try:
+              data = json.load(open("tests.json"))
+          except Exception as e:
+              print("no details:", e); raise SystemExit
+          def walk(node, path=""):
+              name = node.get("name", "")
+              if node.get("result") == "Failed" and node.get("nodeType") in ("Test Case", "Failure Message", "Repetition"):
+                  print("FAILED:", path + "/" + name)
+              for c in node.get("children", []) or []:
+                  walk(c, path + "/" + name)
+          for n in data.get("testNodes", []):
+              walk(n)
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TestResults
+          path: ios/TestResults.xcresult
+          if-no-files-found: ignore
+
+      - name: Build for iPhone (unsigned)
+        if: always()
+        run: |
+          cd ios
+          xcodebuild build -project YNALab.xcodeproj -scheme YNALab -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/YNALab.app Payload/
+          zip -qry YNALab.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: YNALab-ipa
+          path: ios/YNALab.ipa
+
+      - name: Require passing tests
+        if: steps.test.outcome != 'success'
+        run: |
+          echo "::error::Tests failed: the IPA is in the artifacts but is not published as the latest release."
+          exit 1
+
+      - name: Publish as latest release
+        if: github.ref == 'refs/heads/main' && steps.test.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest ios/YNALab.ipa --title "YNA Lab (latest)" \
+            --notes "Built from ${GITHUB_SHA::7}. Install YNALab.ipa with AltStore or Sideloadly."
