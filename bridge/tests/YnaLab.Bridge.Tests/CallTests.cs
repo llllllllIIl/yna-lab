@@ -20,8 +20,10 @@ public class CallTests
     [Fact]
     public void Call_prompts_have_common_part_and_mode_part()
     {
-        const string common = "Sei in una chiamata vocale con l'utente: rispondi in italiano con frasi brevi e parlate, senza elenchi, markdown, codice o emoji.";
+        const string common = "Sei in una chiamata vocale con l'utente: quello che scrivi viene letto ad alta voce.";
         Assert.StartsWith(common, CallModes.SystemPrompt(CallMode.Pc));
+        Assert.Contains("Non chiudere mai Claude", CallModes.SystemPrompt(CallMode.Pc));
+        Assert.Contains("ambigua", CallModes.SystemPrompt(CallMode.Phone));
         Assert.Contains("screenshot", CallModes.SystemPrompt(CallMode.Pc));
         Assert.Contains("phone_screenshot", CallModes.SystemPrompt(CallMode.Phone));
         Assert.Null(CallModes.SystemPrompt(CallMode.None));
