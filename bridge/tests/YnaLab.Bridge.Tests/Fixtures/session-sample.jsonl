@@ -1,0 +1,10 @@
+{"type":"summary","summary":"Spegnimento"}
+{"type":"user","cwd":"C:\\Users\\Test\\Progetto","isSidechain":false,"message":{"role":"user","content":"Spegni il PC tra 5 minuti"},"timestamp":"2026-12-19T10:41:00Z"}
+{"type":"assistant","cwd":"C:\\Users\\Test\\Progetto","message":{"role":"assistant","content":[{"type":"thinking","thinking":"ragiono"}]},"timestamp":"2026-12-19T10:41:02Z"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Ok"},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"shutdown /s /t 300"}}]},"timestamp":"2026-12-19T10:41:05Z"}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]},"timestamp":"2026-12-19T10:41:06Z"}
+{"type":"user","mess
+{"type":"user","isMeta":true,"message":{"role":"user","content":[{"type":"text","text":"contenuto di sistema"}]},"timestamp":"2026-12-19T10:41:07Z"}
+{"type":"user","isSidechain":true,"message":{"role":"user","content":"prompt di un sotto-agente"},"timestamp":"2026-12-19T10:41:08Z"}
+{"type":"user","message":{"role":"user","content":"<command-name>/clear</command-name>"},"timestamp":"2026-12-19T10:41:09Z"}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Fatto."}]},"timestamp":"2026-12-19T10:41:10Z"}

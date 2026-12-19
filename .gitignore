@@ -1,0 +1,8 @@
+bin/
+obj/
+.superpowers/
+*.user
+.vs/
+# local working notes
+docs/superpowers/
+docs/design/

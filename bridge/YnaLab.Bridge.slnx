@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/YnaLab.Bridge/YnaLab.Bridge.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/YnaLab.Bridge.Tests/YnaLab.Bridge.Tests.csproj" />
+  </Folder>
+</Solution>

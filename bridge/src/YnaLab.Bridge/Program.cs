@@ -1,0 +1,85 @@
+using System.Reflection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using YnaLab.Bridge;
+using YnaLab.Bridge.Audio;
+using YnaLab.Bridge.Chat;
+using YnaLab.Bridge.Config;
+using YnaLab.Bridge.History;
+using YnaLab.Bridge.Media;
+using YnaLab.Bridge.Screen;
+using YnaLab.Bridge.Security;
+using YnaLab.Bridge.Setup;
+using YnaLab.Bridge.SystemInfo;
+
+if (args.Contains("--install-startup"))
+    return StartupInstaller.Install(Environment.ProcessPath!);
+if (args.Contains("--uninstall-startup"))
+    return StartupInstaller.Uninstall();
+
+var builder = WebApplication.CreateBuilder(args);
+var startupOptions = new BridgeOptions();
+if (!builder.Environment.IsEnvironment("Testing") && !args.Contains("--console"))
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddProvider(new FileLoggerProvider(startupOptions.LogDir));
+}
+builder.Services.AddSingleton(startupOptions);
+builder.Services.TryAddSingleton(TimeProvider.System);
+builder.Services.AddSingleton(sp => new ConfigStore(sp.GetRequiredService<BridgeOptions>().ConfigPath));
+builder.Services.AddSingleton<TokenStore>();
+builder.Services.AddSingleton<PairingService>();
+builder.Services.TryAddSingleton<ISystemStats, WindowsSystemStats>();
+builder.Services.TryAddSingleton<ISystemActions, WindowsSystemActions>();
+builder.Services.TryAddSingleton<IPcmSource, WasapiLoopbackSource>();
+builder.Services.TryAddSingleton<IEncoderFactory, FfmpegEncoderFactory>();
+builder.Services.TryAddSingleton<IKeepAwake, WindowsKeepAwake>();
+builder.Services.AddSingleton<EqState>();
+builder.Services.AddSingleton<AudioBroadcaster>();
+builder.Services.AddSingleton<IStreamingState>(sp => sp.GetRequiredService<AudioBroadcaster>());
+builder.Services.AddSingleton<ShutdownState>();
+builder.Services.TryAddSingleton<IClaudeRunner, ClaudeRunner>();
+builder.Services.AddSingleton<ChatGate>();
+builder.Services.TryAddSingleton<IScreens, WindowsScreens>();
+builder.Services.TryAddSingleton<IInputInjector, WindowsInputInjector>();
+builder.Services.AddSingleton<ScreenHub>();
+builder.Services.TryAddSingleton<IMediaController, WindowsMediaController>();
+builder.Services.TryAddSingleton<IVolumeController, WindowsVolumeController>();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<AdMuteWatcher>();
+builder.Services.AddSingleton(McpSecret.Create());
+builder.Services.AddSingleton<PermissionBroker>();
+builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTool), typeof(ComputerTools)]);
+builder.Services.AddSingleton<ScreenshotScales>();
+builder.Services.AddSingleton<PhoneFrameStore>();
+builder.Services.AddSingleton<ChatHub>();
+builder.Services.AddSingleton(sp => new SessionRepository(sp.GetRequiredService<BridgeOptions>().ClaudeProjectsDir));
+builder.WebHost.UseUrls($"http://0.0.0.0:{startupOptions.Port}", $"http://[::]:{startupOptions.Port}");
+
+var app = builder.Build();
+_ = app.Services.GetRequiredService<ISystemStats>(); // start sampling now, not at the first /status
+
+app.UseMiddleware<AuthMiddleware>();
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
+
+var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+              ?? typeof(Program).Assembly.GetName().Version?.ToString() ?? "0";
+
+app.MapGet("/health", () => Results.Ok(new { name = "YNA Lab", version, hostname = Environment.MachineName }));
+app.MapPairing();
+app.MapSystem();
+app.MapHistory();
+app.MapMedia();
+app.MapAudio();
+app.MapScreens();
+ScreenHub.Map(app);
+app.MapPhoneFrames();
+ChatHub.Map(app);
+app.MapMcp("/mcp");
+
+app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation(
+    "YNA Lab Bridge {Version} in ascolto sulla porta {Port}. Codice di abbinamento: http://localhost:{Port}/pairing",
+    version, startupOptions.Port, startupOptions.Port));
+
+app.Run();
+return 0;
+
+public partial class Program;
