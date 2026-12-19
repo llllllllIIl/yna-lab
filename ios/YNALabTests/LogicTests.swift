@@ -262,3 +262,24 @@ final class CallControllerTests: XCTestCase {
         XCTAssertEqual(chat.responses.first?.1, false)
     }
 }
+
+final class TrackpadMathTests: XCTestCase {
+    func testSlowMoveFollowsTheFinger() {
+        let d = TrackpadMath.cursorDelta(fingerDelta: CGSize(width: 2, height: 0), pixelsPerPoint: 3, rotated: false, sensitivity: 1)
+        XCTAssertGreaterThan(d.dx, 5)
+        XCTAssertEqual(d.dy, 0)
+    }
+
+    func testRotatedPictureSwapsAxes() {
+        // Picture turned 90° clockwise: moving the finger down moves the cursor right.
+        let d = TrackpadMath.cursorDelta(fingerDelta: CGSize(width: 0, height: 4), pixelsPerPoint: 1, rotated: true, sensitivity: 1)
+        XCTAssertGreaterThan(d.dx, 0)
+        XCTAssertEqual(d.dy, 0)
+    }
+
+    func testFastMoveAccelerates() {
+        let slow = TrackpadMath.cursorDelta(fingerDelta: CGSize(width: 2, height: 0), pixelsPerPoint: 1, rotated: false, sensitivity: 1)
+        let fast = TrackpadMath.cursorDelta(fingerDelta: CGSize(width: 40, height: 0), pixelsPerPoint: 1, rotated: false, sensitivity: 1)
+        XCTAssertGreaterThan(Double(fast.dx) / 40, Double(slow.dx) / 2)
+    }
+}

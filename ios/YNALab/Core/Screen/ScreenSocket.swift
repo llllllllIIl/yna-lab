@@ -34,6 +34,8 @@ final class ScreenSocket {
                     let message = try await task.receive()
                     self.handle(message)
                 } catch {
+                    // A replaced or closed connection is not an error worth showing.
+                    guard !Task.isCancelled, self.task === task else { return }
                     self.connected = false
                     if self.error == nil { self.error = "Connessione allo schermo interrotta" }
                     return
@@ -73,6 +75,13 @@ final class ScreenSocket {
     func move(_ p: CGPoint) { send(["type": "move", "x": p.x, "y": p.y]) }
     func up(_ p: CGPoint) { send(["type": "up", "x": p.x, "y": p.y]) }
     func scroll(_ p: CGPoint, notches: Int) { send(["type": "scroll", "x": p.x, "y": p.y, "dy": notches]) }
+    // Trackpad mode: the cursor moves by (dx, dy) PC pixels and clicks where it is.
+    func moveCursor(dx: Int, dy: Int) { send(["type": "cursor", "dx": dx, "dy": dy]) }
+    func click(right: Bool = false, count: Int = 1) { send(["type": "click", "button": right ? "right" : "left", "count": count]) }
+    func press() { send(["type": "press"]) }
+    func release() { send(["type": "release"]) }
+    func wheel(_ notches: Int) { send(["type": "wheel", "dy": notches]) }
+
     func type(_ text: String) { send(["type": "text", "text": text]) }
     func key(_ combo: String) { send(["type": "key", "key": combo]) }
 
