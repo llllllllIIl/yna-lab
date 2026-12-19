@@ -5,6 +5,7 @@ import SwiftUI
 struct YNALabApp: App {
     @State private var model = AppModel()
     @State private var player = StreamPlayer()
+    @State private var avatar = AvatarStore()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -12,6 +13,7 @@ struct YNALabApp: App {
             RootView()
                 .environment(model)
                 .environment(player)
+                .environment(avatar)
                 .preferredColorScheme(.dark)
                 .tint(Theme.primary)
                 .onAppear {

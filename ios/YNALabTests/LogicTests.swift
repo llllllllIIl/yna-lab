@@ -2,13 +2,63 @@ import XCTest
 @testable import YNALab
 
 final class ThemeTests: XCTestCase {
-    func testPaletteHasNoYellow() {
-        let ui = UIColor(Theme.primary)
+    func testNeonBlue() {
+        let ui = UIColor(Theme.neon)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         ui.getRed(&r, green: &g, blue: &b, alpha: &a)
-        XCTAssertEqual(r, 0, accuracy: 0.01)
-        XCTAssertEqual(g, 210.0 / 255, accuracy: 0.01)
+        XCTAssertEqual(r, 0x22 / 255.0, accuracy: 0.01)
+        XCTAssertEqual(g, 0xB8 / 255.0, accuracy: 0.01)
         XCTAssertEqual(b, 1, accuracy: 0.01)
+    }
+}
+
+final class SwipeDeckTests: XCTestCase {
+    func testSwipeUndoAndTrash() {
+        var deck = SwipeDeck(ids: ["a", "b", "c", "d"], alreadyKept: ["b"])
+        XCTAssertEqual(deck.current, "a")
+        XCTAssertEqual(deck.remaining, 3)
+
+        deck.swipe(.delete)
+        XCTAssertEqual(deck.current, "c")
+        XCTAssertEqual(deck.trash, ["a"])
+        deck.swipe(.keep)
+        XCTAssertTrue(deck.kept.contains("c"))
+
+        deck.undo()
+        XCTAssertEqual(deck.current, "c")
+        XCTAssertFalse(deck.kept.contains("c"))
+        deck.undo()
+        XCTAssertEqual(deck.current, "a")
+        XCTAssertTrue(deck.trash.isEmpty)
+        XCTAssertFalse(deck.canUndo)
+    }
+
+    func testEndOfDeck() {
+        var deck = SwipeDeck(ids: ["a"])
+        deck.swipe(.delete)
+        XCTAssertNil(deck.current)
+        XCTAssertEqual(deck.remaining, 0)
+        deck.swipe(.keep) // no-op
+        XCTAssertEqual(deck.trash, ["a"])
+        deck.clearTrash()
+        XCTAssertTrue(deck.trash.isEmpty)
+    }
+}
+
+final class AvatarGeometryTests: XCTestCase {
+    func testMouthInsideSquareCrop() {
+        // 1000×1500 portrait, face box in the middle (Vision: normalized, origin bottom-left).
+        let face = CGRect(x: 0.3, y: 0.4, width: 0.4, height: 0.3)
+        let lips = [CGPoint(x: 0.35, y: 0.25), CGPoint(x: 0.65, y: 0.25), CGPoint(x: 0.5, y: 0.2), CGPoint(x: 0.5, y: 0.3)]
+        let (crop, g) = AvatarGeometry.compute(imageSize: CGSize(width: 1000, height: 1500), faceBox: face, lips: lips)!
+
+        XCTAssertEqual(crop.width, crop.height, accuracy: 0.001)
+        XCTAssertGreaterThanOrEqual(crop.minX, 0)
+        XCTAssertLessThanOrEqual(crop.maxY, 1500)
+        XCTAssertEqual(g.mouthCenter.x, 0.5, accuracy: 0.05)
+        XCTAssertGreaterThan(g.mouthCenter.y, 0.5)   // mouth is below the middle of the crop
+        XCTAssertGreaterThan(g.chinY, g.mouthCenter.y)
+        XCTAssertGreaterThan(g.mouthWidth, 0)
     }
 }
 

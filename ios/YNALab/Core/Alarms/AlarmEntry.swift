@@ -12,7 +12,7 @@ final class AlarmEntry {
     var sound: String
     var enabled: Bool
 
-    init(id: UUID = UUID(), hour: Int, minute: Int, weekdays: [Int] = [], caller: String = "YNA Assistant",
+    init(id: UUID = UUID(), hour: Int, minute: Int, weekdays: [Int] = [], caller: String = "Claude",
          sound: String = AlarmSounds.all[0].file, enabled: Bool = true) {
         self.id = id
         self.hour = hour

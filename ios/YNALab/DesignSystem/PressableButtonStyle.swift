@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// Shrinks to 0.94 while pressed, springs back, and gives a light haptic.
+/// Slight press-down and a light haptic.
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.94 : 1)
-            .animation(Theme.spring, value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, pressed in
                 if pressed { Theme.tap() }
             }
@@ -16,18 +17,36 @@ extension ButtonStyle where Self == PressableButtonStyle {
     static var pressable: PressableButtonStyle { PressableButtonStyle() }
 }
 
-/// Filled call-to-action with the brand gradient.
+/// Round call button (answer / hang up / mute).
+struct CircleIconButton: View {
+    let systemImage: String
+    var color: Color = Theme.danger
+    var size: CGFloat = 70
+    var filled = true
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.38, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(Circle().fill(filled ? color : Theme.cell))
+            .overlay(Circle().strokeBorder(filled ? .clear : Theme.border, lineWidth: 1))
+            .shadow(color: filled ? color.opacity(0.7) : .clear, radius: 16)
+    }
+}
+
+/// Main call-to-action: solid neon fill.
 struct GlowButtonLabel: View {
     let title: String
     let systemImage: String
-    var color: Color = Theme.primary
+    var color: Color = Theme.neon
 
     var body: some View {
         Label(title, systemImage: systemImage)
-            .font(.subheadline.weight(.bold))
-            .foregroundStyle(.black)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(Capsule().fill(color))
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Theme.background)
+            .padding(.horizontal, 22).padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color))
             .shadow(color: color.opacity(0.6), radius: 12)
     }
 }

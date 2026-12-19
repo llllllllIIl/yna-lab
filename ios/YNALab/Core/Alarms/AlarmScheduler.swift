@@ -72,7 +72,7 @@ struct AnswerCallIntent: LiveActivityIntent {
 
     @Parameter(title: "Chiamante") var caller: String
 
-    init() { caller = "YNA Assistant" }
+    init() { caller = "Claude" }
     init(caller: String) { self.caller = caller }
 
     func perform() async throws -> some IntentResult {

@@ -37,6 +37,7 @@ targets:
         NSMicrophoneUsageDescription: Il microfono serve per parlare con Claude durante la chiamata.
         NSSpeechRecognitionUsageDescription: Il riconoscimento vocale trasforma quello che dici in testo per Claude.
         NSAlarmKitUsageDescription: Le sveglie di YNA Lab suonano come una chiamata in arrivo.
+        NSPhotoLibraryUsageDescription: YNA Lab ti mostra foto e video per riordinarli e usa la foto che scegli come volto di Claude.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ynalab.app

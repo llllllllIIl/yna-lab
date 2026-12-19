@@ -46,6 +46,15 @@ final class CallController {
         say(greeting)
     }
 
+    /// Starts by sending a message instead of greeting (morning briefing: Claude speaks first).
+    func start(sending text: String) {
+        chat.connect()
+        phase = .thinking
+        status = "Claude sta preparando il buongiorno…"
+        runFinished = false
+        chat.send(text: text, mode: mode, screen: screen, sessionId: sessionId, agenda: agenda)
+    }
+
     func hangUp() {
         chat.stop()
         chat.disconnect()

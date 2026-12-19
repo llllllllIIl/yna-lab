@@ -14,9 +14,9 @@ struct Waveform: View {
                     let phase = Double(i) * 0.55
                     let level = active ? 0.25 + 0.75 * abs(sin(t * 3.1 + phase) * cos(t * 1.7 + phase * 0.6)) : 0.15
                     Capsule()
-                        .fill(i % 4 == 0 ? Theme.accent : Theme.primary)
+                        .fill(Theme.neon.opacity(i % 3 == 0 ? 0.6 : 1))
                         .frame(width: 4, height: max(4, height * level))
-                        .shadow(color: Theme.primary.opacity(0.5), radius: 3)
+                        .shadow(color: Theme.neon.opacity(0.7), radius: 3)
                 }
             }
             .frame(height: height)

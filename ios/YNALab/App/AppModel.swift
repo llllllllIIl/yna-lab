@@ -8,8 +8,8 @@ import UIKit
 final class AppModel {
     enum Overlay: Equatable {
         case incomingAlarmCall(caller: String)
-        case activeAlarmCall(caller: String)
-        case claudeCall(pc: Bool)
+        case morningCall(caller: String)
+        case claudeCall(CallKind)
     }
 
     var host: String {
@@ -80,7 +80,7 @@ final class AppModel {
         let defaults = UserDefaults.standard
         if let caller = defaults.string(forKey: "pendingAnsweredAlarm") {
             defaults.removeObject(forKey: "pendingAnsweredAlarm")
-            overlay = .activeAlarmCall(caller: caller)
+            overlay = .morningCall(caller: caller)
         }
     }
 

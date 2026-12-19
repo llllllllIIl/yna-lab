@@ -5,62 +5,69 @@ struct AlarmsView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppModel.self) private var model
     @Query(sort: [SortDescriptor(\AlarmEntry.hour), SortDescriptor(\AlarmEntry.minute)]) private var alarms: [AlarmEntry]
+    @AppStorage("morningWithClaude") private var morningWithClaude = true
     @State private var editing: AlarmEntry?
     @State private var creating = false
     @State private var problem: String?
 
     var body: some View {
-        VStack(spacing: 12) {
-            ScreenHeader(title: "Sveglie", subtitle: "Suonano come una chiamata")
-            ScrollView {
-                VStack(spacing: 12) {
-                    previewCard
-                    ForEach(alarms) { alarm in
-                        AlarmRow(alarm: alarm) { on in
-                            alarm.enabled = on
-                            reschedule(alarm)
-                        }
-                        .onTapGesture { editing = alarm }
-                        .contextMenu {
-                            Button("Elimina", systemImage: "trash", role: .destructive) {
-                                AlarmScheduler.cancel(alarm.id)
-                                withAnimation(Theme.spring) { context.delete(alarm) }
+        ScrollView {
+            VStack(spacing: 0) {
+                NeonTitle(title: "Sveglie") {
+                    Button { creating = true } label: { Image(systemName: "plus").font(.title2) }
+                }
+                NeonCaption(text: "Sveglia-chiamata")
+                if alarms.isEmpty {
+                    Text("Nessuna sveglia. Tocca + per aggiungerne una.")
+                        .font(.subheadline).foregroundStyle(Theme.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassCard(padding: 16)
+                        .padding(.horizontal, 16)
+                } else {
+                    NeonGroup {
+                        ForEach(Array(alarms.enumerated()), id: \.element.id) { index, alarm in
+                            AlarmRow(alarm: alarm, first: index == 0) { on in
+                                alarm.enabled = on
+                                reschedule(alarm)
+                            }
+                            .onTapGesture { editing = alarm }
+                            .contextMenu {
+                                Button("Elimina", systemImage: "trash", role: .destructive) {
+                                    AlarmScheduler.cancel(alarm.id)
+                                    context.delete(alarm)
+                                }
                             }
                         }
                     }
-                    if let problem {
-                        Text(problem).font(.footnote).foregroundStyle(Theme.danger).glassCard(padding: 12)
+                    .padding(.horizontal, 16)
+                }
+
+                NeonCaption(text: "Quando rispondi")
+                NeonGroup {
+                    NeonRow(title: "Buongiorno con Claude", first: true) {
+                        Toggle("", isOn: $morningWithClaude).labelsHidden().tint(Theme.neon)
                     }
+                    Button { model.overlay = .incomingAlarmCall(caller: "Claude") } label: {
+                        NeonRow(title: "Prova sveglia", titleColor: Theme.neon)
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 16)
-                .padding(.bottom, 90)
+                Text(morningWithClaude
+                     ? "Rispondendo, Claude ti racconta la giornata, le chat di ieri o qualche notizia. Serve il PC acceso: altrimenti ti legge l'agenda."
+                     : "Rispondendo, ti viene letta l'agenda di oggi.")
+                    .font(.footnote).foregroundStyle(Theme.secondaryText)
+                    .padding(.horizontal, 32).padding(.top, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let problem {
+                    Text(problem).font(.footnote).foregroundStyle(Theme.danger).padding(.horizontal, 32).padding(.top, 8)
+                }
             }
-            .scrollIndicators(.hidden)
+            .padding(.bottom, 24)
         }
-        .overlay(alignment: .bottomTrailing) {
-            Button { creating = true } label: {
-                Image(systemName: "plus").font(.title2.weight(.bold)).foregroundStyle(.black)
-                    .frame(width: 58, height: 58).background(Circle().fill(Theme.gradient))
-                    .shadow(color: Theme.accent.opacity(0.7), radius: 16)
-            }
-            .buttonStyle(.pressable)
-            .padding(20)
-        }
+        .scrollIndicators(.hidden)
         .sheet(item: $editing) { AlarmEditor(alarm: $0, onSave: reschedule) }
         .sheet(isPresented: $creating) { AlarmEditor(alarm: nil, onSave: reschedule) }
-    }
-
-    private var previewCard: some View {
-        HStack(spacing: 14) {
-            AvatarView(mouth: 0, speaking: false, listening: true, size: 54)
-                .frame(width: 80, height: 80)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Sveglia chiamata").font(.headline).foregroundStyle(Theme.text)
-                Text("All'ora scelta il telefono squilla come una chiamata. Rispondi e senti il briefing della giornata.")
-                    .font(.caption).foregroundStyle(Theme.secondaryText)
-            }
-        }
-        .glassCard(padding: 14, tint: Theme.accent)
     }
 
     private func reschedule(_ alarm: AlarmEntry) {
@@ -77,24 +84,28 @@ struct AlarmsView: View {
 
 struct AlarmRow: View {
     let alarm: AlarmEntry
+    var first = false
     let onToggle: (Bool) -> Void
 
     var body: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(String(format: "%02d:%02d", alarm.hour, alarm.minute))
-                    .font(.system(size: 40, weight: .light, design: .rounded).monospacedDigit())
+                    .font(.system(size: 50, weight: .light).monospacedDigit())
                     .foregroundStyle(alarm.enabled ? Theme.text : Theme.secondaryText)
+                    .shadow(color: alarm.enabled ? Theme.neon.opacity(0.6) : .clear, radius: 10)
                 Text("\(AlarmMath.describe(weekdays: alarm.weekdays)) · \(alarm.caller)")
-                    .font(.caption).foregroundStyle(Theme.secondaryText)
+                    .font(.subheadline).foregroundStyle(alarm.enabled ? Theme.text : Theme.secondaryText)
             }
             Spacer()
-            Toggle("", isOn: Binding(get: { alarm.enabled }, set: onToggle))
-                .labelsHidden()
-                .tint(Theme.accent)
+            Toggle("", isOn: Binding(get: { alarm.enabled }, set: onToggle)).labelsHidden().tint(Theme.neon)
         }
-        .glassCard(padding: 16, tint: alarm.enabled ? Theme.primary : nil)
-        .animation(Theme.spring, value: alarm.enabled)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .overlay(alignment: .top) {
+            if !first { Rectangle().fill(Theme.separator).frame(height: 0.5).padding(.leading, 16) }
+        }
+        .contentShape(Rectangle())
     }
 }
 
@@ -106,7 +117,7 @@ struct AlarmEditor: View {
 
     @State private var time = Calendar.current.date(bySettingHour: 7, minute: 30, second: 0, of: .now)!
     @State private var weekdays: Set<Int> = []
-    @State private var caller = "YNA Assistant"
+    @State private var caller = "Claude"
     @State private var sound = AlarmSounds.all[0].file
 
     var body: some View {
@@ -125,8 +136,8 @@ struct AlarmEditor: View {
                             }
                             .font(.subheadline.weight(.bold))
                             .frame(width: 34, height: 34)
-                            .background(Circle().fill(on ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(.white.opacity(0.08))))
-                            .foregroundStyle(on ? .black : Theme.text)
+                            .background(Circle().fill(on ? AnyShapeStyle(Theme.neon) : AnyShapeStyle(Theme.cell)))
+                            .foregroundStyle(on ? Theme.background : Theme.text)
                             .buttonStyle(.plain)
                         }
                     }
@@ -161,7 +172,7 @@ struct AlarmEditor: View {
 
     private func save() {
         let c = Calendar.current.dateComponents([.hour, .minute], from: time)
-        let name = caller.trimmingCharacters(in: .whitespaces).isEmpty ? "YNA Assistant" : caller
+        let name = caller.trimmingCharacters(in: .whitespaces).isEmpty ? "Claude" : caller
         let target: AlarmEntry
         if let alarm {
             alarm.hour = c.hour ?? 7; alarm.minute = c.minute ?? 30

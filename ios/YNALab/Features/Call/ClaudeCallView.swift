@@ -8,7 +8,8 @@ import SwiftUI
 struct ClaudeCallView: View {
     @Environment(AppModel.self) private var model
     @Query private var agenda: [AgendaItem]
-    let pc: Bool
+    let kind: CallKind
+    private var pc: Bool { kind == .pc }
 
     @State private var speaker = Speaker()
     @State private var listener = SpeechListener()
@@ -29,10 +30,10 @@ struct ClaudeCallView: View {
             }
             VStack(spacing: 14) {
                 header
-                if pc { pcPreview } else { phoneHelp }
+                if kind == .pc { pcPreview } else if kind == .phone { phoneHelp }
                 Spacer(minLength: 0)
-                AvatarView(mouth: speaker.mouth, speaking: speaker.speaking,
-                           listening: controller?.phase == .listening || isAsking, size: pc ? 150 : 200)
+                PhotoAvatarView(mouth: speaker.mouth, speaking: speaker.speaking,
+                                listening: controller?.phase == .listening || isAsking, size: pc ? 150 : 210)
                 statusLine
                 transcript
                 Spacer(minLength: 0)
@@ -57,9 +58,9 @@ struct ClaudeCallView: View {
 
     private var header: some View {
         VStack(spacing: 4) {
-            Text(pc ? "CHIAMATA · CLAUDE SUL PC" : "CHIAMATA · CLAUDE DAL TELEFONO")
-                .font(.caption.weight(.bold)).kerning(1.5).foregroundStyle(pc ? Theme.primary : Theme.accent)
-            Text("Claude").font(.title.weight(.bold)).foregroundStyle(Theme.text)
+            Text(kind == .briefing ? "BUONGIORNO" : pc ? "CLAUDE SUL PC" : "CLAUDE DAL TELEFONO")
+                .font(.footnote.weight(.bold)).kerning(2).foregroundStyle(Theme.neon)
+            Text("Claude").font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.text).neonGlow(radius: 10)
             TimelineView(.periodic(from: started, by: 1)) { ctx in
                 let s = Int(ctx.date.timeIntervalSince(started))
                 Text(String(format: "%02d:%02d", s / 60, s % 60)).font(.subheadline.monospacedDigit()).foregroundStyle(Theme.secondaryText)
@@ -87,7 +88,7 @@ struct ClaudeCallView: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.primary.opacity(0.4)))
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.neon.opacity(0.4)))
         }
     }
 
@@ -97,7 +98,7 @@ struct ClaudeCallView: View {
             Text("Tocca il pulsante e scegli «YNA Lab Schermo» per far vedere a Claude lo schermo del telefono.")
                 .font(.footnote).foregroundStyle(Theme.secondaryText)
         }
-        .glassCard(padding: 12, tint: Theme.accent)
+        .glassCard(padding: 12, tint: Theme.neon)
     }
 
     private var statusLine: some View {
@@ -117,7 +118,7 @@ struct ClaudeCallView: View {
     private var transcript: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Array((controller?.transcript ?? []).suffix(3).enumerated()), id: \.offset) { _, line in
-                Text("\(Text("\(line.who): ").bold().foregroundStyle(line.who == "Tu" ? Theme.primary : Theme.accent))\(Text(line.text).foregroundStyle(Theme.text))")
+                Text("\(Text("\(line.who): ").bold().foregroundStyle(line.who == "Tu" ? Theme.secondaryText : Theme.neon))\(Text(line.text).foregroundStyle(Theme.text))")
             }
             .font(.footnote)
         }
@@ -130,18 +131,15 @@ struct ClaudeCallView: View {
             Button {
                 controller?.muted.toggle()
             } label: {
-                Image(systemName: controller?.muted == true ? "mic.slash.fill" : "mic.fill")
-                    .font(.title2).foregroundStyle(.white)
-                    .frame(width: 64, height: 64)
-                    .background(Circle().fill(controller?.muted == true ? Theme.accent : .white.opacity(0.12)))
+                CircleIconButton(systemImage: controller?.muted == true ? "mic.slash.fill" : "mic.fill",
+                                 color: Theme.accent, size: 64, filled: controller?.muted == true)
             }
             .buttonStyle(.pressable)
             Button {
                 end()
                 model.overlay = nil
             } label: {
-                Image(systemName: "phone.down.fill").font(.title).foregroundStyle(.white)
-                    .frame(width: 76, height: 76).background(Circle().fill(Theme.danger)).shadow(color: Theme.danger, radius: 18)
+                CircleIconButton(systemImage: "phone.down.fill", color: Theme.danger)
             }
             .buttonStyle(.pressable)
         }
@@ -157,21 +155,25 @@ struct ClaudeCallView: View {
         try? session.setActive(true)
 
         let client = model.client
-        if pc {
+        if kind == .pc {
             screens = (try? await client.screens()) ?? []
             screenFeed.connect(client: client, screen: screen, fps: 6, maxWidth: 960)
-        } else {
+        } else if kind == .phone {
             let relay = PhoneFrameRelay(client: client)
             relay.start()
             self.relay = relay
         }
 
-        let controller = CallController(mode: pc ? "call-pc" : "call-phone", chat: ChatSocket(client: client),
-                                        speaker: speaker, listener: listener)
+        let mode = switch kind { case .pc: "call-pc"; case .phone: "call-phone"; case .briefing: "call-briefing" }
+        let controller = CallController(mode: mode, chat: ChatSocket(client: client), speaker: speaker, listener: listener)
         controller.screen = screen
         controller.agenda = AgendaQueries.bridgePayload(for: .now, from: agenda.map(\.entry))
         self.controller = controller
-        controller.start(greeting: pc ? "Ciao! Vedo il tuo PC. Cosa facciamo?" : "Ciao! Avvia la registrazione schermo e dimmi come posso aiutarti.")
+        switch kind {
+        case .briefing: controller.start(sending: "Buongiorno! Mi sono appena svegliato.")
+        case .pc: controller.start(greeting: "Ciao! Vedo il tuo PC. Cosa facciamo?")
+        case .phone: controller.start(greeting: "Ciao! Avvia la registrazione schermo e dimmi come posso aiutarti.")
+        }
     }
 
     private func end() {

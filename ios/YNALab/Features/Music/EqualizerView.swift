@@ -15,9 +15,10 @@ struct EqualizerView: View {
                     Button { Task { await vm.applyPreset(name, model.client) } } label: {
                         Text(MusicViewModel.presetNames[name] ?? name)
                             .font(.footnote.weight(.bold))
-                            .foregroundStyle(vm.eq.preset == name ? .black : Theme.text)
+                            .foregroundStyle(vm.eq.preset == name ? Theme.background : Theme.text)
                             .padding(.horizontal, 12).padding(.vertical, 8)
-                            .background(Capsule().fill(vm.eq.preset == name ? AnyShapeStyle(Theme.gradient) : AnyShapeStyle(.white.opacity(0.08))))
+                            .background(RoundedRectangle(cornerRadius: 8).fill(vm.eq.preset == name ? Theme.neon : Theme.cell))
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.border, lineWidth: 1))
                     }
                     .buttonStyle(.pressable)
                 }
@@ -39,7 +40,7 @@ struct EqualizerView: View {
             Text("Cambia solo l'audio che arriva al telefono.").font(.caption).foregroundStyle(Theme.secondaryText)
         }
         .padding(20)
-        .presentationBackground(.ultraThinMaterial)
+        .presentationBackground(Theme.background)
     }
 }
 
@@ -52,8 +53,8 @@ struct BandSlider: View {
             let h = geo.size.height
             let fraction = CGFloat((value + 12) / 24)
             ZStack(alignment: .bottom) {
-                Capsule().fill(.white.opacity(0.08))
-                Capsule().fill(Theme.gradient).frame(height: max(8, h * fraction)).shadow(color: Theme.primary.opacity(0.6), radius: 6)
+                RoundedRectangle(cornerRadius: 4).fill(Theme.cell)
+                RoundedRectangle(cornerRadius: 4).fill(Theme.neon).frame(height: max(6, h * fraction)).shadow(color: Theme.neon.opacity(0.7), radius: 6)
             }
             .frame(width: 22)
             .frame(maxWidth: .infinity)

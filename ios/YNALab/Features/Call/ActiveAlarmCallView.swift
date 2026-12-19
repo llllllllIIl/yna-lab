@@ -14,20 +14,19 @@ struct ActiveAlarmCallView: View {
         ZStack {
             GlowBackground()
             VStack(spacing: 16) {
-                Text(caller).font(.title.weight(.bold)).foregroundStyle(Theme.text)
+                Text(caller).font(.system(size: 30, weight: .bold)).foregroundStyle(Theme.text).neonGlow(radius: 10)
                 TimelineView(.periodic(from: started, by: 1)) { ctx in
                     let s = Int(ctx.date.timeIntervalSince(started))
                     Text(String(format: "%02d:%02d", s / 60, s % 60)).font(.headline.monospacedDigit()).foregroundStyle(Theme.primary)
                 }
                 Spacer()
-                AvatarView(mouth: speaker.mouth, speaking: speaker.speaking, listening: false, size: 220)
+                PhotoAvatarView(mouth: speaker.mouth, speaking: speaker.speaking, listening: false, size: 220)
                 Spacer()
                 Button {
                     speaker.stopSpeaking()
                     model.overlay = nil
                 } label: {
-                    Image(systemName: "phone.down.fill").font(.title).foregroundStyle(.white)
-                        .frame(width: 76, height: 76).background(Circle().fill(Theme.danger)).shadow(color: Theme.danger, radius: 18)
+                    CircleIconButton(systemImage: "phone.down.fill", color: Theme.danger)
                 }
                 .buttonStyle(.pressable)
                 .padding(.bottom, 40)

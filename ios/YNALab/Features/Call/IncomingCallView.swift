@@ -1,59 +1,50 @@
 import AVFoundation
 import SwiftUI
 
-/// "SVEGLIA CHIAMATA": full-screen incoming call with pulsing rings, used by "Test Sveglia".
+/// Full-screen incoming "alarm call", also used by "Prova sveglia".
 struct IncomingCallView: View {
     @Environment(AppModel.self) private var model
     let caller: String
     @State private var ringer: AVAudioPlayer?
-    @State private var shake = false
+    @State private var pulse = false
 
     var body: some View {
         ZStack {
             GlowBackground()
-            VStack(spacing: 14) {
-                Text("SVEGLIA CHIAMATA").font(.caption.weight(.bold)).kerning(2).foregroundStyle(Theme.primary)
-                Text(caller).font(.largeTitle.weight(.bold)).foregroundStyle(Theme.text)
-                Text("Chiamata in arrivo dal PC…").font(.subheadline).foregroundStyle(Theme.secondaryText)
+            VStack(spacing: 10) {
+                Text("SVEGLIA").font(.footnote.weight(.bold)).kerning(2).foregroundStyle(Theme.neon)
+                Text(caller).font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.text).neonGlow(radius: 10)
+                Text("Chiamata in arrivo…").font(.subheadline).foregroundStyle(Theme.secondaryText)
                 Spacer()
-                AvatarView(mouth: 0, speaking: false, listening: true, size: 200)
-                    .rotationEffect(.degrees(shake ? 2 : -2))
-                Waveform(active: true, bars: 34, height: 40).padding(.top, 30)
+                PhotoAvatarView(mouth: 0, speaking: false, listening: true, size: 200)
+                    .scaleEffect(pulse ? 1.03 : 0.98)
                 Spacer()
-                Text("Rispondi per il briefing della giornata").font(.footnote).foregroundStyle(Theme.accent)
                 HStack {
-                    callButton("Posticipa", icon: "bell.slash.fill", color: Theme.danger) {
-                        stop()
-                        model.overlay = nil
+                    VStack(spacing: 8) {
+                        Button { stop(); model.overlay = nil } label: { CircleIconButton(systemImage: "phone.down.fill", color: Theme.danger) }
+                            .buttonStyle(.pressable)
+                        Text("Rifiuta").font(.footnote).foregroundStyle(Theme.text)
                     }
                     Spacer()
-                    callButton("Rispondi", icon: "phone.fill", color: Theme.primary) {
-                        stop()
-                        model.overlay = .activeAlarmCall(caller: caller)
+                    VStack(spacing: 8) {
+                        Button { stop(); model.overlay = .morningCall(caller: caller) } label: {
+                            CircleIconButton(systemImage: "phone.fill", color: Theme.neon)
+                        }
+                        .buttonStyle(.pressable)
+                        Text("Rispondi").font(.footnote).foregroundStyle(Theme.text)
                     }
                 }
-                .padding(.horizontal, 40)
-                .padding(.bottom, 30)
+                .padding(.horizontal, 48)
+                .padding(.bottom, 40)
             }
-            .padding(.top, 40)
+            .padding(.top, 50)
         }
         .onAppear(perform: ring)
         .onDisappear(perform: stop)
     }
 
-    private func callButton(_ title: String, icon: String, color: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: icon).font(.title).foregroundStyle(.white)
-                    .frame(width: 76, height: 76).background(Circle().fill(color)).shadow(color: color, radius: 18)
-                Text(title).font(.footnote.weight(.semibold)).foregroundStyle(Theme.text)
-            }
-        }
-        .buttonStyle(.pressable)
-    }
-
     private func ring() {
-        withAnimation(.easeInOut(duration: 0.08).repeatForever(autoreverses: true)) { shake = true }
+        withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { pulse = true }
         try? AVAudioSession.sharedInstance().setCategory(.playback)
         try? AVAudioSession.sharedInstance().setActive(true)
         if let url = Bundle.main.url(forResource: "suoneria-classica", withExtension: "caf") {
@@ -66,6 +57,29 @@ struct IncomingCallView: View {
 
     private func stop() {
         ringer?.stop()
-        shake = false
+    }
+}
+
+/// After "Rispondi": Claude gives the morning briefing when the PC answers, otherwise the agenda is read aloud.
+struct MorningCallView: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("morningWithClaude") private var morningWithClaude = true
+    let caller: String
+    @State private var useClaude: Bool?
+
+    var body: some View {
+        Group {
+            switch useClaude {
+            case true?: ClaudeCallView(kind: .briefing)
+            case false?: ActiveAlarmCallView(caller: caller)
+            case nil:
+                ZStack { GlowBackground(); ProgressView().tint(Theme.neon) }
+            }
+        }
+        .task {
+            guard morningWithClaude else { useClaude = false; return }
+            await model.checkHealth()
+            useClaude = model.online && !model.needsPairing
+        }
     }
 }

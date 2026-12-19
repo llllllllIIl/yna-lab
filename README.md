@@ -22,9 +22,10 @@ and a voice call with Claude that sees the screen and uses it for you.</p>
 | | |
 |---|---|
 | **PC** | Live PC status (CPU, RAM, GPU, latency), shut down / lock / sleep in one tap, and your **PC screen on the phone**: tap, drag, scroll, type. Use any desktop app from there, including the Claude desktop app. |
-| **Call Claude** | Talk to Claude out loud and hear the answer, with an **animated avatar**. *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Every action needs your spoken **"yes"**. |
+| **Call Claude** | Talk to Claude out loud and hear the answer, with **your own photo as a talking avatar** (it stays on the phone). *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Every action needs your spoken **"yes"**. |
 | **Agenda** | Your day on a timeline, priorities, animated check-offs. Claude gets it as context when you call. |
-| **Call alarms** | System alarms (AlarmKit) that ring even in silent mode; **Answer** and your day's agenda is read aloud. |
+| **Call alarms** | System alarms (AlarmKit) that ring even in silent mode. **Answer** and Claude gives you a morning briefing: today's agenda, a recap of yesterday's Claude chats, or a few headlines. |
+| **Photos** | Clean up your camera roll Tinder-style: swipe left to delete, right to keep, undo, and a trash you confirm once. |
 | **PC Spotify** | Remote for the PC's Spotify (app or browser), **PC audio streamed to the phone** even with the screen locked, **10-band equalizer**, ads muted. |
 
 ## Requirements
@@ -35,7 +36,7 @@ and a voice call with Claude that sees the screen and uses it for you.</p>
 
 ## Design
 
-OLED black, electric cyan `#00D2FF` and violet `#8B5CF6`, glass surfaces, spring-only animations, light haptics, and an animated avatar that talks during calls.
+Native iOS layout with a neon-blue look: navy-black background, electric blue `#22B8FF` accents and glows, thin neon borders, light haptics.
 
 ## How it works
 

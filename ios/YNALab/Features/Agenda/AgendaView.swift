@@ -12,7 +12,7 @@ struct AgendaView: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            ScreenHeader(title: "Agenda", subtitle: day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "it_IT"))).capitalized)
+            NeonTitle(title: "Agenda", subtitle: day.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "it_IT"))).capitalized)
             dayStrip
             ScrollView {
                 LazyVStack(spacing: 12) {
