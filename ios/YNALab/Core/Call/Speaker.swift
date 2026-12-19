@@ -23,16 +23,35 @@ final class Speaker: NSObject, CallSpeaker, AVSpeechSynthesizerDelegate {
         synth.delegate = self
     }
 
+    /// Italian voices installed on the phone, best quality first (Premium > Enhanced > default).
+    static var italianVoices: [AVSpeechSynthesisVoice] {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.hasPrefix("it") && !$0.voiceTraits.contains(.isNoveltyVoice) }
+            .sorted { $0.quality.rawValue != $1.quality.rawValue ? $0.quality.rawValue > $1.quality.rawValue : $0.name < $1.name }
+    }
+
+    /// The voice chosen in "Chiamate", otherwise the best Italian one installed.
     static var voice: AVSpeechSynthesisVoice? {
-        let italian = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "it-IT" }
-        return italian.max { $0.quality.rawValue < $1.quality.rawValue } ?? AVSpeechSynthesisVoice(language: "it-IT")
+        if let id = UserDefaults.standard.string(forKey: "claudeVoice"), let chosen = AVSpeechSynthesisVoice(identifier: id) {
+            return chosen
+        }
+        return italianVoices.first ?? AVSpeechSynthesisVoice(language: "it-IT")
+    }
+
+    static func qualityName(_ v: AVSpeechSynthesisVoice) -> String {
+        switch v.quality {
+        case .premium: "Premium"
+        case .enhanced: "Migliorata"
+        default: "Base"
+        }
     }
 
     func speak(_ text: String, completion: @escaping () -> Void) {
         let u = AVSpeechUtterance(string: text)
         u.voice = Self.voice
-        u.rate = 0.52
-        u.pitchMultiplier = 1.02
+        u.rate = AVSpeechUtteranceDefaultSpeechRate
+        u.pitchMultiplier = 1.0
+        u.prefersAssistiveTechnologySettings = true
         completions[ObjectIdentifier(u)] = completion
         synth.speak(u)
     }

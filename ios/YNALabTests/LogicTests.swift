@@ -243,7 +243,7 @@ final class CallControllerTests: XCTestCase {
 
         call.handle(.text("Lo apro."))
         call.handle(.permission(id: "p1", tool: "mcp__ynalab__key", summary: "Premere win+r"))
-        XCTAssertEqual(speaker.said.suffix(2), ["Lo apro.", "Posso procedere? Premere win+r."])
+        XCTAssertEqual(speaker.said.suffix(2), ["Lo apro.", "Posso premere dei tasti sul PC?"])
 
         call.heard("sì")
         XCTAssertEqual(chat.responses.first?.0, "p1")
@@ -281,5 +281,22 @@ final class TrackpadMathTests: XCTestCase {
         let slow = TrackpadMath.cursorDelta(fingerDelta: CGSize(width: 2, height: 0), pixelsPerPoint: 1, rotated: false, sensitivity: 1)
         let fast = TrackpadMath.cursorDelta(fingerDelta: CGSize(width: 40, height: 0), pixelsPerPoint: 1, rotated: false, sensitivity: 1)
         XCTAssertGreaterThan(Double(fast.dx) / 40, Double(slow.dx) / 2)
+    }
+}
+
+final class SpeechTextTests: XCTestCase {
+    func testDropsCodePathsAndLinks() {
+        let raw = "Fatto! Ho eseguito `Get-Process | Stop-Process -Name chrome` e salvato in C:\\Users\\Luca\\note.txt. Dettagli su https://example.com/x\n```powershell\nGet-Process\n```\n**Tutto ok.**"
+        XCTAssertEqual(SpeechText.clean(raw), "Fatto! Ho eseguito e salvato in Dettagli su Tutto ok.")
+    }
+
+    func testPlainSentenceIsUntouched() {
+        XCTAssertEqual(SpeechText.clean("Chiudo Chrome e Discord, lascio aperto Claude."), "Chiudo Chrome e Discord, lascio aperto Claude.")
+    }
+
+    func testPermissionQuestionsAreInPlainWords() {
+        XCTAssertEqual(SpeechText.permissionQuestion(tool: "PowerShell"), "Posso eseguire un comando sul PC?")
+        XCTAssertEqual(SpeechText.permissionQuestion(tool: "mcp__ynalab__click"), "Posso cliccare sullo schermo?")
+        XCTAssertEqual(SpeechText.permissionQuestion(tool: "qualcosa"), "Posso procedere?")
     }
 }

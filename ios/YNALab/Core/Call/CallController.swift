@@ -113,13 +113,14 @@ final class CallController {
             sessionId = id
         case .text(let text):
             transcript.append(("Claude", text))
-            say(text, thenListen: false)
+            let spoken = SpeechText.clean(text)
+            if !spoken.isEmpty { say(spoken, thenListen: false) }
         case .toolUse(let name, _):
             status = name.contains("screenshot") ? "Claude sta guardando lo schermo…" : "Claude sta lavorando…"
-        case .permission(let id, _, let summary):
+        case .permission(let id, let tool, let summary):
             askedAgain = false
             phase = .asking(id: id, summary: summary)
-            say("Posso procedere? \(summary).")
+            say(SpeechText.permissionQuestion(tool: tool))
         case .done(let id, _):
             if let id { sessionId = id }
             runFinished = true

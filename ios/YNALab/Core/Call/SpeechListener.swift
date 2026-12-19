@@ -24,7 +24,7 @@ final class SpeechListener: CallListener {
     @ObservationIgnored private var silenceTimer: Timer?
     @ObservationIgnored private var onUtterance: ((String) -> Void)?
 
-    static let silence: TimeInterval = 1.2
+    static let silence: TimeInterval = 1.6
 
     func requestAuthorization() async -> Bool {
         let speech = await withCheckedContinuation { c in
@@ -43,7 +43,10 @@ final class SpeechListener: CallListener {
 
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        request.addsPunctuation = true
+        request.taskHint = .dictation
+        // Apple's server recognition is more accurate; on-device is used automatically when offline.
+        request.requiresOnDeviceRecognition = false
         self.request = request
 
         let input = engine.inputNode

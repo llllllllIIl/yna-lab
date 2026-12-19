@@ -7,6 +7,7 @@ struct CallsView: View {
     @Environment(AvatarStore.self) private var avatar
     @State private var pickedItem: PhotosPickerItem?
     @State private var working = false
+    @State private var showVoices = false
 
     var body: some View {
         ScrollView {
@@ -20,6 +21,17 @@ struct CallsView: View {
                 NeonGroup {
                     callRow(.pc, title: "Claude sul PC", detail: "Vede lo schermo del PC e lo usa per te", icon: "desktopcomputer", first: true)
                     callRow(.phone, title: "Claude dal telefono", detail: "Vede il tuo iPhone e ti guida", icon: "iphone")
+                }
+                .padding(.horizontal, 16)
+
+                NeonCaption(text: "Voce di Claude")
+                NeonGroup {
+                    Button { showVoices = true } label: {
+                        NeonRow(icon: "waveform", title: Speaker.voice.map { "\($0.name) · \(Speaker.qualityName($0))" } ?? "Voce italiana", first: true) {
+                            Image(systemName: "chevron.right").foregroundStyle(Theme.secondaryText)
+                        }
+                    }
+                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, 16)
 
@@ -51,6 +63,7 @@ struct CallsView: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
+        .sheet(isPresented: $showVoices) { VoicePickerView() }
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
             Task {
