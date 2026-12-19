@@ -1,0 +1,86 @@
+<p align="center">
+  <img src="docs/assets/banner.png" alt="YNA Lab" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/llllllllIIl/yna-lab/actions/workflows/ios.yml"><img alt="iPhone app" src="https://github.com/llllllllIIl/yna-lab/actions/workflows/ios.yml/badge.svg"></a>
+  <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-00D2FF?logo=apple&logoColor=white">
+  <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-Swift%206-8B5CF6?logo=swift&logoColor=white">
+  <img alt=".NET 10" src="https://img.shields.io/badge/PC-.NET%2010-00D2FF?logo=dotnet&logoColor=white">
+  <img alt="Claude" src="https://img.shields.io/badge/chat-Claude-8B5CF6">
+  <a href="https://github.com/llllllllIIl/yna-lab/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-YNALab.ipa-00D2FF"></a>
+</p>
+
+<p align="center"><b>Your iPhone as a remote for your PC.</b><br>
+Agenda, alarms that ring like a phone call, your computer's Spotify in your pocket, your PC screen on your phone,<br>
+and a voice call with Claude that sees the screen and uses it for you.</p>
+
+---
+
+## Features
+
+| | |
+|---|---|
+| **PC** | Live PC status (CPU, RAM, GPU, latency), shut down / lock / sleep in one tap, and your **PC screen on the phone**: tap, drag, scroll, type. Use any desktop app from there, including the Claude desktop app. |
+| **Call Claude** | Talk to Claude out loud and hear the answer, with an **animated avatar**. *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Every action needs your spoken **"yes"**. |
+| **Agenda** | Your day on a timeline, priorities, animated check-offs. Claude gets it as context when you call. |
+| **Call alarms** | System alarms (AlarmKit) that ring even in silent mode; **Answer** and your day's agenda is read aloud. |
+| **PC Spotify** | Remote for the PC's Spotify (app or browser), **PC audio streamed to the phone** even with the screen locked, **10-band equalizer**, ads muted. |
+
+## Requirements
+
+- An iPhone on **iOS 26**, a free Apple ID (sideloading with AltStore).
+- A Windows 10/11 PC with **.NET 10** and **ffmpeg**.
+- A **Claude subscription** (Pro or Max): chat and calls go through Claude Code on your PC, signed in with your Claude account. No API key, no extra cost.
+
+## Design
+
+OLED black, electric cyan `#00D2FF` and violet `#8B5CF6`, glass surfaces, spring-only animations, light haptics, and an animated avatar that talks during calls.
+
+## How it works
+
+```mermaid
+flowchart LR
+    subgraph iPhone["📱 iPhone · YNA Lab app"]
+        A[Agenda · Alarms]
+        M[Music + EQ]
+        S[PC screen]
+        C[Call + avatar]
+    end
+    subgraph PC["💻 PC · YNA Lab Bridge"]
+        B[(.NET bridge)]
+        CC[Claude Code]
+        W[Windows: screen, mouse, audio, Spotify]
+    end
+    M -- "MP3 stream" --- B
+    S -- "WebSocket JPEG + touches" --- B
+    C -- "voice → text → chat" --- B
+    B -- "claude -p · MCP permissions" --- CC
+    CC -- "screenshot · click · keys" --- B
+    B --- W
+```
+
+- **PC bridge** (`bridge/`): a windowless .NET program that starts with Windows. It only accepts the home network and Tailscale, and only phones paired with a one-time code.
+- **Claude Code** runs on the PC with your Claude subscription: it can read on its own, but **everything else goes through Allow/Deny** on the phone, which says exactly what will happen ("Left click at 640,360", "Type: «…»").
+- **iPhone app** (`ios/`): SwiftUI for iOS 26, built here by GitHub Actions and installed with AltStore (free Apple ID, automatic 7-day refresh).
+
+## Setup
+
+1. **PC** — [bridge guide](docs/bridge-guide.md): Claude Code login, `bridge\publish.ps1`, pairing.
+2. **iPhone** — [app guide](docs/app-guide.md): iTunes + iCloud + AltServer, then [`YNALab.ipa`](https://github.com/llllllllIIl/yna-lab/releases/latest) with AltStore.
+3. **Away from home** — Tailscale on PC and iPhone, no ports opened to the internet.
+
+## Development
+
+```powershell
+dotnet test bridge          # bridge: xUnit tests
+```
+
+The app is built and tested on every push (`.github/workflows/ios.yml`): XcodeGen → simulator tests → `YNALab.ipa` in the **latest** release.
+
+| Folder | Contents |
+|---|---|
+| [`bridge/`](bridge) | PC bridge in C#/.NET 10: API, WebSockets, Claude Code, screen, audio, Spotify |
+| [`ios/`](ios) | SwiftUI app: `Core/` logic, `Features/` screens, `DesignSystem/` style and avatar |
+| [`docs/api.md`](docs/api.md) | Contract between app and bridge |
+
