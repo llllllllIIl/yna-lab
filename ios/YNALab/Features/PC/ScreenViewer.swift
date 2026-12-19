@@ -39,6 +39,7 @@ struct ScreenViewer: View {
                             .frame(maxHeight: .infinity, alignment: .top).padding(.top, 8)
                     }
                 }
+                .clipped()
                 .contentShape(Rectangle())
                 .gesture(trackpad ? AnyGesture(trackpadGesture(geo.size).map { _ in () }) : AnyGesture(tapGesture(geo.size).map { _ in () }))
                 .simultaneousGesture(dragGesture(geo.size))
