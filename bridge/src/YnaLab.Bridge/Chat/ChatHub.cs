@@ -120,7 +120,13 @@ public sealed class ChatHub(
 
             var mode = CallModes.Parse(StreamJsonParser.Str(request, "mode"));
             var screen = request.TryGetProperty("screen", out var sc) && sc.ValueKind == JsonValueKind.Number ? sc.GetInt32() : 0;
-            var run = new ClaudeRun(PromptBuilder.Build(text, agenda), sessionId, workingDir, mode, Math.Max(0, screen));
+            var prompt = PromptBuilder.Build(text, agenda);
+            if (mode == CallMode.Briefing)
+            {
+                var recent = sessions.List(200).Select(s => sessions.Get(s.Id)).OfType<SessionDetail>();
+                prompt = BriefingContext.Build(recent, DateTimeOffset.Now) + "\n\n" + prompt;
+            }
+            var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen));
             using var attached = broker.Attach(req => connection.SendAsync(
                 new { type = "permission_request", id = req.Id, toolName = req.ToolName, summary = req.Summary }));
             await runner.RunAsync(run, ev => connection.SendAsync(ToMessage(ev)), ct);
