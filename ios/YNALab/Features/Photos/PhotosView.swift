@@ -77,14 +77,20 @@ struct PhotosView: View {
                         })
             }
         }
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
     }
 
+    /// The card takes the space it is given; the photo sits inside it whole (aspect-fit), never larger.
+    /// A fill-scaled image here used to push the layout out and look wildly zoomed.
     private func card(_ image: UIImage, isVideo: Bool, date: Date?) -> some View {
-        Image(uiImage: image)
-            .resizable()
-            .scaledToFill()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+            .fill(Theme.cell)
+            .overlay {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFit()
+            }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.neon.opacity(0.5), lineWidth: 1))
             .shadow(color: Theme.primary.opacity(0.35), radius: 20)
