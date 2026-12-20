@@ -91,7 +91,8 @@ public sealed partial class WindowsInputInjector : IInputInjector
     private struct MouseInputData { public int Dx, Dy, MouseData; public uint Flags, Time; public nint ExtraInfo; }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct KeyboardInputData { public ushort Vk; public char Scan; public uint Flags, Time; public nint ExtraInfo; }
+    // All members blittable: a char here made .NET marshal the union field by field and wipe the mouse data.
+    private struct KeyboardInputData { public ushort Vk; public ushort Scan; public uint Flags, Time; public nint ExtraInfo; }
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, Input[] inputs, int size);
