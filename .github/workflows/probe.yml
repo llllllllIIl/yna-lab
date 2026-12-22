@@ -8,76 +8,25 @@ permissions:
   contents: read
 
 jobs:
-  probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+  typecheck:
+    runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-
-      - name: Image
+      - name: Typecheck
         run: |
-          sw_vers; sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string
-          ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
-          xcrun simctl list runtimes
-          xcrun simctl list devices available | grep -E "^-- iOS|iPhone"
-          which ffmpeg xcbeautify xcodegen || true
-
-      - name: Metal toolchain
-        run: |
-          cat > /tmp/t.metal <<'M'
-          #include <metal_stdlib>
-          #include <SwiftUI/SwiftUI_Metal.h>
-          using namespace metal;
-          [[ stitchable ]] half4 warp(float2 position, SwiftUI::Layer layer, float amount) {
-              return layer.sample(position + float2(0, amount));
-          }
-          M
-          time xcrun -sdk iphoneos metal -c /tmp/t.metal -o /tmp/t.air && echo METAL_PRESENT || {
-            echo METAL_MISSING
-            time xcodebuild -downloadComponent MetalToolchain
-            time xcrun -sdk iphoneos metal -c /tmp/t.metal -o /tmp/t.air && echo METAL_OK_AFTER_DOWNLOAD
-          }
-
-      - name: Simulator
-        run: |
-          pick() { xcrun simctl list devices available -j | python3 -c "
-          import json,sys
-          d=json.load(sys.stdin)['devices']
-          for k,v in sorted(d.items(), reverse=True):
-              if 'iOS-26' in k:
-                  for x in v:
-                      if x['name']==sys.argv[1]: print(x['udid']); raise SystemExit
-          " "$1"; }
-          SIM=$(pick "iPhone 17 Pro"); echo "sim $SIM"
-          time xcrun simctl boot "$SIM"
-          time xcrun simctl bootstatus "$SIM" -b | tail -3
-          xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-          mkdir -p /tmp/out
-          python3 - <<'P'
-          import struct,zlib
-          def png(path,w,h,f):
-              raw=b''.join(b'\0'+b''.join(bytes(f(x,y,w,h)) for x in range(w)) for y in range(h))
-              c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
-              open(path,'wb').write(b'\x89PNG\r\n\x1a\n'+c(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+c(b'IDAT',zlib.compress(raw))+c(b'IEND',b''))
-          png('/tmp/a.png',300,400,lambda x,y,w,h:(x*255//w,y*255//h,120))
-          P
-          time xcrun simctl addmedia "$SIM" /tmp/a.png
-          (xcrun simctl io "$SIM" recordVideo --codec h264 --force /tmp/out/rec.mp4 & echo $! > /tmp/rec.pid)
-          sleep 4
-          time xcrun simctl io "$SIM" screenshot /tmp/out/home.png
-          kill -INT $(cat /tmp/rec.pid); sleep 4; ls -la /tmp/out
-          xcrun simctl privacy 2>&1 | head -40 || true
-
+          sudo xcode-select -s /Applications/Xcode_26.3.app
+          mkdir -p out; T="-target arm64-apple-ios26.0-simulator -swift-version 5 -parse-as-library"
+          for g in probe/*/; do
+            n=$(basename "$g"); H=""; [ -f "$g/ObjCTry.h" ] && H="-import-objc-header $g/ObjCTry.h"
+            xcrun -sdk iphonesimulator swiftc -typecheck $T $H "$g"/*.swift > "out/$n.txt" 2>&1; echo "$n swift exit $?" | tee -a out/summary.txt
+            for m in "$g"/*.metal; do [ -f "$m" ] || continue
+              xcrun -sdk iphoneos metal -target air64-apple-ios26.0 -c "$m" -o /tmp/x.air > "out/$n-metal.txt" 2>&1; echo "$n metal exit $?" | tee -a out/summary.txt
+            done
+          done
+          grep -hE "error:" out/*.txt | sort | uniq -c | sort -rn | head -100 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: probe-${{ matrix.os }}
-          path: /tmp/out
-          if-no-files-found: ignore
+          name: typecheck
+          path: out

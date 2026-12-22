@@ -1,0 +1,6 @@
+#import "ObjCTry.h"
+@implementation ObjCTry
++ (NSException *)run:(NS_NOESCAPE void (^)(void))block {
+    @try { block(); return nil; } @catch (NSException *e) { return e; }
+}
+@end
