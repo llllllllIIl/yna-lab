@@ -327,4 +327,21 @@ public class AudioCodecTests
         var first = MemoryMarshal.Cast<byte, float>((await mp3.NextAsync()).Packet.Payload.Span)[0];
         Assert.InRange(first, 0.1f, 0.4f); // the pre-gain of this preset is -8.4 dB
     }
+
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public async Task A_broken_sample_does_not_reach_the_encoder_nor_stay_in_the_equalizer(float broken)
+    {
+        using var rig = new AudioRig(new FakeEncoderFactory());
+        rig.Eq.Set(EqPresets.All["bass"]);
+        await using var mp3 = new PacketReader(await rig.ListenAsync(AudioCodec.Mp3));
+
+        rig.Play(1, level: 0.5f);
+        rig.Play(1, level: broken);
+        rig.Play(1, level: 0.5f);
+
+        foreach (var (packet, _, _) in await mp3.NextAsync(3))
+            Assert.All(MemoryMarshal.Cast<byte, float>(packet.Payload.Span).ToArray(), sample => Assert.True(float.IsFinite(sample)));
+    }
 }

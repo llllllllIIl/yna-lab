@@ -85,6 +85,10 @@ internal sealed class CapturePump : IDisposable
         var lost = number != _read + 1;
         _read = number;
 
+        // A program can play a sample that is not a number: one ends ffmpeg and stays in the equalizer for good.
+        for (var i = 0; i < samples.Length; i++)
+            if (!float.IsFinite(samples[i])) samples[i] = 0;
+
         var frames = samples.Length / format.Channels;
         _zeros = samples.AsSpan().ContainsAnyExcept(0f) ? 0 : _zeros + frames;
         if (_zeros > QuietAfter.TotalSeconds * format.SampleRate) return;
