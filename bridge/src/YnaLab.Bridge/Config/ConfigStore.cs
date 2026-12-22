@@ -12,6 +12,8 @@ public sealed class BridgeConfig
     public string? WorkspaceDir { get; set; }
     public float[]? EqGainsDb { get; set; }
     public string? EqPreset { get; set; }
+    /// <summary>smart or fast: the Claude chosen for the last call, kept ready for the next one.</summary>
+    public string? CallModel { get; set; }
 }
 
 /// <summary>Reads and writes config.json; every change goes through <see cref="Update"/> under one lock.</summary>

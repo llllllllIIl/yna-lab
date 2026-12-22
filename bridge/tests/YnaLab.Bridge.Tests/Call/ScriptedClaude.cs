@@ -26,7 +26,7 @@ internal sealed class ScriptedClaude : IClaudeLauncher
 
     public async Task<ScriptedProcess> NextAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(CallPhone.Patience));
         return await _started.Reader.ReadAsync(limit.Token);
     }
 
@@ -44,7 +44,7 @@ internal sealed class ScriptedProcess(ClaudeStart start, bool autoReady) : IClau
     public IReadOnlyList<string> LastErrors => [];
     public bool Killed { get; private set; }
     public bool Closed { get; private set; }
-    public Task Gone => _gone.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    public Task Gone => _gone.Task.WaitAsync(TimeSpan.FromMilliseconds(CallPhone.Patience));
 
     public void Write(string line)
     {
@@ -80,7 +80,7 @@ internal sealed class ScriptedProcess(ClaudeStart start, bool autoReady) : IClau
 
     public async Task<JsonElement> ReadAsync()
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(CallPhone.Patience));
         return await _written.Reader.ReadAsync(limit.Token);
     }
 

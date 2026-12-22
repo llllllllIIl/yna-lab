@@ -24,4 +24,7 @@ internal sealed record Slow(int Turn) : CallEvent(Turn);
 /// <summary>Claude crashed before doing anything: the same sentence was sent again.</summary>
 internal sealed record Restarted(int Turn) : CallEvent(Turn);
 
+/// <summary>The conversation could not be continued: this Claude knows nothing of what was said before.</summary>
+internal sealed record Forgot(int Turn) : CallEvent(Turn);
+
 internal sealed record TurnEnded(int Turn, ClaudeFailure? Failure) : CallEvent(Turn);

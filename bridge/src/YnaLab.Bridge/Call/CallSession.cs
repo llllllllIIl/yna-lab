@@ -371,6 +371,7 @@ internal sealed class CallSession : IAsyncDisposable
         {
             // The conversation cannot be continued: better a Claude that forgot than none.
             (_resume, _sessionId, _note) = (false, Guid.NewGuid().ToString(), Forgotten);
+            Emit(new Forgot(_turns));
             Start(dead);
             return;
         }
