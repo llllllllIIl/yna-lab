@@ -10,7 +10,7 @@ internal sealed class CallDesk : IHostedService
     /// <summary>A Claude that nobody uses is closed after this, unless a phone is there.</summary>
     public static readonly TimeSpan Idle = TimeSpan.FromMinutes(10);
     private const int MostCalls = 3;
-    private const string Closing = "Il programma sul PC si sta chiudendo. Richiama tra poco.";
+    public const string Closing = "Il programma sul PC si sta chiudendo. Richiama tra poco.";
 
     private readonly IClaudeLauncher _launcher;
     private readonly IOwnSessions _own;
@@ -31,13 +31,14 @@ internal sealed class CallDesk : IHostedService
         events.Connected += _ => Prepare();
     }
 
-    /// <summary>The call with this id, new or continued.</summary>
-    public PhoneCall Open(CallHello hello)
+    /// <summary>The call with this id, new or continued. Null when the bridge is closing.</summary>
+    public PhoneCall? Open(CallHello hello)
     {
         PhoneCall? tooMany = null;
         PhoneCall call;
         lock (_lock)
         {
+            if (_stopped is not null) return null;
             if (_calls.FirstOrDefault(c => c.Id == hello.CallId) is { } known) return known;
             if (_calls.Count >= MostCalls)
             {
@@ -104,9 +105,12 @@ internal sealed class CallDesk : IHostedService
         if (model != RememberedModel()) _config.Update(c => c.CallModel = model);
         var spare = _spare;
         _spare = null;
-        if (spare?.Model == model) return spare;
-        if (spare is not null) _ = spare.DisposeAsync().AsTask();
-        var session = NewSession(model);
+        if (spare is not null && spare.Model != model)
+        {
+            _ = spare.DisposeAsync().AsTask();
+            spare = null;
+        }
+        var session = spare ?? NewSession(model);
         session.Warm();
         return session;
     }

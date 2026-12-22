@@ -48,7 +48,17 @@ internal sealed class CallApp : IAsyncDisposable
     {
         var phone = await DialAsync(voice: voice, mode: mode, context: context);
         await phone.NextAsync("ready");
-        return (phone, await Claude.NextAsync());
+        var claude = await Claude.NextAsync();
+        if (Claude.AutoReady) await claude.HandledAsync();
+        return (phone, claude);
+    }
+
+    /// <summary>Ends when the bridge has written a message of this type for the phone, that may be away.</summary>
+    public async Task WroteAsync(ScriptedProcess claude, string type)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromMilliseconds(CallPhone.Patience));
+        var log = App.Services.GetRequiredService<CallDesk>().ByKey(claude.Start.Key)!.Messages;
+        for (var message = await log.NextAsync(0, limit.Token); message.Type != type;) message = await log.NextAsync(message.Seq, limit.Token);
     }
 
     /// <summary>What the bridge answers to a request of Claude's MCP client. Key: the one of the call, if any.</summary>
@@ -163,6 +173,7 @@ internal sealed class FakeSpeaker : ISpeaker
     public List<string> Warmed { get; } = [];
     public List<string> Asked { get; } = [];
     public string? FailsOn { get; set; }
+    public bool CannotWarm { get; set; }
 
     public void Hold() => _held = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public void Release()
@@ -174,6 +185,7 @@ internal sealed class FakeSpeaker : ISpeaker
 
     public Task WarmAsync(string voice, CancellationToken ct)
     {
+        if (CannotWarm) throw new InvalidOperationException("no voice");
         lock (Warmed) Warmed.Add(voice);
         return Task.CompletedTask;
     }

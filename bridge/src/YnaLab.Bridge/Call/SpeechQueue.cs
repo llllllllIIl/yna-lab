@@ -27,7 +27,7 @@ internal sealed class SpeechQueue(ISpeaker speaker, string voice, TimeProvider t
 
     public void Start()
     {
-        _ = speaker.WarmAsync(voice, CancellationToken.None).ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+        _ = Task.Run(() => speaker.WarmAsync(voice, CancellationToken.None)).ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
         Clear();
     }
 

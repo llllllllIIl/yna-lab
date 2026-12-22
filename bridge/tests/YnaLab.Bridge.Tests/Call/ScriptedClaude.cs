@@ -14,10 +14,15 @@ internal sealed class ScriptedClaude : IClaudeLauncher
     public bool AutoReady { get; set; } = true;
     public bool Missing { get; set; }
     public int Count { get; private set; }
+    public int Refused { get; private set; }
 
     public IClaudeProcess Start(ClaudeStart start)
     {
-        if (Missing) throw new ClaudeMissingException();
+        if (Missing)
+        {
+            Refused++;
+            throw new ClaudeMissingException();
+        }
         var process = new ScriptedProcess(start, AutoReady);
         Count++;
         _started.Writer.TryWrite(process);
@@ -37,11 +42,13 @@ internal sealed class ScriptedProcess(ClaudeStart start, bool autoReady) : IClau
 {
     private readonly Channel<string> _lines = Channel.CreateUnbounded<string>();
     private readonly Channel<JsonElement> _written = Channel.CreateUnbounded<JsonElement>();
+    private CountingReader? _reader;
+    private int _said;
     private readonly TaskCompletionSource _gone = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public ClaudeStart Start => start;
-    public ChannelReader<string> Lines => _lines.Reader;
-    public IReadOnlyList<string> LastErrors => [];
+    public ChannelReader<string> Lines => _reader ??= new CountingReader(_lines.Reader);
+    public IReadOnlyList<string> LastErrors { get; set; } = [];
     public bool Killed { get; private set; }
     public bool Closed { get; private set; }
     public Task Gone => _gone.Task.WaitAsync(TimeSpan.FromMilliseconds(CallPhone.Patience));
@@ -73,7 +80,14 @@ internal sealed class ScriptedProcess(ClaudeStart start, bool autoReady) : IClau
         _gone.TrySetResult();
     }
 
-    public void Raw(string line) => _lines.Writer.TryWrite(line);
+    public void Raw(string line)
+    {
+        Interlocked.Increment(ref _said);
+        _lines.Writer.TryWrite(line);
+    }
+
+    /// <summary>Ends when the bridge has dealt with every line written so far, "ready" included: only then a test can move the clock.</summary>
+    public Task HandledAsync() => CallApp.WaitUntilAsync(() => Volatile.Read(ref _said) is > 0 and var said && _reader?.Handled == said);
     public void Line(object message) => Raw(JsonSerializer.Serialize(message));
 
     public void Ready() => Line(new { type = "control_response", response = new { subtype = "success", request_id = "init", response = new { } } });
@@ -144,9 +158,34 @@ internal sealed class ScriptedProcess(ClaudeStart start, bool autoReady) : IClau
 
     public void Aborted() => Line(new { type = "result", subtype = "error_during_execution", is_error = true, session_id = start.SessionId });
 
+    /// <summary>Words written by Claude Code itself, not by the model.</summary>
+    public void Synthetic(string text, bool isError = false)
+    {
+        Line(new { type = "assistant", message = new { role = "assistant", model = "<synthetic>", content = new[] { new { type = "text", text } } } });
+        Line(new { type = "result", subtype = "success", is_error = isError, result = text });
+    }
+
     public void Failed(string? error, string? apiError = null, int? status = null)
     {
         Line(new { type = "assistant", error, api_error = apiError, message = new { role = "assistant", content = new[] { new { type = "text", text = "API Error: raw text for programmers" } } } });
         Line(new { type = "result", subtype = "success", is_error = true, api_error = apiError, api_error_status = status, result = "API Error: raw text for programmers" });
     }
+}
+
+internal sealed class CountingReader(ChannelReader<string> lines) : ChannelReader<string>
+{
+    private int _read, _handled;
+
+    /// <summary>Lines given to the bridge after which it asked for more.</summary>
+    public int Handled => Volatile.Read(ref _handled);
+
+    public override bool TryRead([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out string item)
+    {
+        Volatile.Write(ref _handled, _read);
+        if (!lines.TryRead(out item)) return false;
+        _read++;
+        return true;
+    }
+
+    public override ValueTask<bool> WaitToReadAsync(CancellationToken ct = default) => lines.WaitToReadAsync(ct);
 }

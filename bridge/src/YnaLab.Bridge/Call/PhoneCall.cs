@@ -157,7 +157,7 @@ internal sealed class PhoneCall
         _context.Mode = hello.Mode;
         _context.Update(hello.Context);
         Messages.Remove("ready");
-        if (!resumed && hello.Mode == "briefing") StartTurn(BriefingOpening.Write(_services.Chats, Memory.Now));
+        if (!resumed && hello.Mode == "briefing") StartTurn(Try(() => BriefingOpening.Write(_services.Chats, Memory.Now)) ?? BriefingOpening.WithoutChats);
         Messages.Add(new { type = "ready", resumed, running = _turn is not null, approvals = _approvals.Pending }, key: "ready");
     }
 
@@ -186,7 +186,18 @@ internal sealed class PhoneCall
     {
         _cutter.Reset();
         _activity = null;
-        _turn = _session.Say($"{_context.Next()}\n{words}");
+        _turn = _session.Say($"{Try(_context.Next)}\n{words}");
+    }
+
+    /// <summary>What Claude should know besides the user's words. If it fails the call goes on: silence would be worse.</summary>
+    private string? Try(Func<string> write)
+    {
+        try { return write(); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Call {Call}: Claude is told less than usual", Id);
+            return null;
+        }
     }
 
     private void EndTurn(string outcome, string? error, string? text)
@@ -263,7 +274,14 @@ internal sealed class PhoneCall
 
     private void Ask(ApprovalWanted wanted)
     {
-        switch (_services.Writer.Write(wanted.Tool, wanted.Input, Memory))
+        ApprovalPlan plan;
+        try { plan = _services.Writer.Write(wanted.Tool, wanted.Input, Memory); }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Call {Call}: no question for {Tool}", Id, wanted.Tool);
+            plan = new Refuse("Il programma sul PC non riesce a chiederlo all'utente. Non è stato fatto niente.");
+        }
+        switch (plan)
         {
             case Refuse refuse:
                 _session.Answer(wanted.RequestId, false, null, refuse.Message);

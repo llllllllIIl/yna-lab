@@ -31,6 +31,8 @@ internal sealed class CallSession : IAsyncDisposable
         public HashSet<string> Questions { get; } = [];
         public List<string?> Marks { get; } = [];
         public bool UsedTools, Spoke, ToldSlow;
+        /// <summary>The text of the result was not written by Claude: it must not be spoken.</summary>
+        public bool NotClaude;
         /// <summary>While stopping: the interrupt was received, and the turn is really over.</summary>
         public bool Received, Over;
     }
@@ -297,6 +299,7 @@ internal sealed class CallSession : IAsyncDisposable
                 turn.OpenTools.UnionWith(block.Tools);
                 turn.Marks.Add(block.Error);
                 turn.Marks.Add(block.ApiError);
+                turn.NotClaude |= block.Synthetic || block.Error is not null;
                 break;
             case ToolsDone done:
                 turn.OpenTools.ExceptWith(done.Tools);
@@ -321,7 +324,7 @@ internal sealed class CallSession : IAsyncDisposable
     private void Finish(Turn turn, TurnResult result)
     {
         ClaudeFailure? failure = null;
-        if (result.IsError)
+        if (result.IsError || turn is { NotClaude: true, Spoke: false })
         {
             failure = ClaudeFailure.From(turn.Marks.Append(result.ApiError), result.Status, _limitEnds);
             _log.LogWarning("Claude's turn failed ({Kind}): {Text}", failure.Code, result.Text);

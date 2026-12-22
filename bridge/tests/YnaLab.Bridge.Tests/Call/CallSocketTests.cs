@@ -203,6 +203,7 @@ public class CallSocketTests : IAsyncDisposable
 
         claude.Delta("endering ha finito.");
         claude.Ask("q1", "PowerShell", new { command = "mkdir a", description = "Creo la cartella a?" });
+        await _app.WroteAsync(claude, "permission_request");
         _app.Time.Advance(TimeSpan.FromSeconds(59));
 
         await using var again = await _app.DialAsync(callId: phone.CallId, lastSeq: phone.LastSeq);
@@ -469,6 +470,7 @@ public class CallSocketTests : IAsyncDisposable
     {
         _app.Bus.PhoneArrives();
         var warm = await _app.Claude.NextAsync();
+        await warm.HandledAsync();
         _app.Time.Advance(TimeSpan.FromMinutes(10));
         Assert.False(warm.Closed); // the app is open: a call can come at any time
         _app.Bus.PhoneLeaves();

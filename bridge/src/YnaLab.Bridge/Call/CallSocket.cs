@@ -38,11 +38,14 @@ internal sealed class CallSocket(WebSocket socket, CallDesk desk, TimeProvider t
             if (await ReceiveAsync() is not { } first) return;
             if (CallHello.Read(first) is not { } hello)
             {
-                await SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { type = "ended", seq = 1, text = NotUnderstood }), WebSocketMessageType.Text, TextLimit);
-                await CloseAsync();
+                await RefuseAsync(1, NotUnderstood);
                 return;
             }
-            var call = await JoinAsync(hello);
+            if (await JoinAsync(hello) is not { } call)
+            {
+                await RefuseAsync(hello.LastSeq + 1, CallDesk.Closing);
+                return;
+            }
             var sending = SendAllAsync(call.Messages, hello.LastSeq);
             try
             {
@@ -66,14 +69,20 @@ internal sealed class CallSocket(WebSocket socket, CallDesk desk, TimeProvider t
         }
     }
 
-    private async Task<PhoneCall> JoinAsync(CallHello hello)
+    private async Task RefuseAsync(int seq, string text)
     {
-        while (true)
+        await SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { type = "ended", seq, text }), WebSocketMessageType.Text, TextLimit);
+        await CloseAsync();
+    }
+
+    private async Task<PhoneCall?> JoinAsync(CallHello hello)
+    {
+        while (desk.Open(hello) is { } call)
         {
-            var call = desk.Open(hello);
             if (await call.ConnectAsync(this, hello, _gone.Cancel)) return call;
             await call.Ended.WaitAsync(_gone.Token); // it was ending right now: a new one takes its place
         }
+        return null;
     }
 
     private async Task SendAllAsync(MessageLog messages, int after)

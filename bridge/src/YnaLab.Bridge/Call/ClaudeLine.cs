@@ -20,7 +20,7 @@ internal abstract record ClaudeLine
             return Json.Text(root, "type") switch
             {
                 "stream_event" => Json.Get(root, "event") is { } e ? OfStream(e) : null,
-                "assistant" => new ClaudeBlock(ToolIds(root, "tool_use", "id"), Json.Text(root, "error"), Json.Text(root, "api_error")),
+                "assistant" => new ClaudeBlock(ToolIds(root, "tool_use", "id"), Json.Text(root, "error"), Json.Text(root, "api_error"), Json.Get(root, "message") is { } m && Json.Text(m, "model") == "<synthetic>"),
                 "user" => new ToolsDone(ToolIds(root, "tool_result", "tool_use_id")),
                 "result" => new TurnResult(Json.IsTrue(root, "is_error"), Json.Text(root, "api_error"), Json.Int(root, "api_error_status"), Json.Text(root, "result")),
                 "control_request" => OfRequest(root),
@@ -112,7 +112,8 @@ internal sealed record TurnBegins(string? SessionId, string? Version) : ClaudeLi
 internal sealed record TextDelta(string Text) : ClaudeLine;
 internal sealed record BlockEnds : ClaudeLine;
 internal sealed record ToolBegins(string Tool) : ClaudeLine;
-internal sealed record ClaudeBlock(IReadOnlyList<string> Tools, string? Error, string? ApiError) : ClaudeLine;
+/// <param name="Synthetic">Written by Claude Code itself, in English: "Prompt is too long".</param>
+internal sealed record ClaudeBlock(IReadOnlyList<string> Tools, string? Error, string? ApiError, bool Synthetic) : ClaudeLine;
 internal sealed record ToolsDone(IReadOnlyList<string> Tools) : ClaudeLine;
 internal sealed record ToolWanted(string RequestId, string Tool, JsonElement Input) : ClaudeLine;
 internal sealed record ToolWithdrawn(string RequestId) : ClaudeLine;

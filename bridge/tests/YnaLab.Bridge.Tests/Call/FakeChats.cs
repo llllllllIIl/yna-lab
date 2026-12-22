@@ -11,6 +11,15 @@ public sealed class FakeChats : IChatCatalog, IChatReplies
     private readonly Dictionary<string, List<ChatMessage>> _messages = [];
     public readonly List<(string Chat, string Text, string Via)> Sent = [];
     public string? Refusal { get; set; }
+
+    /// <summary>The files of the chats cannot be read.</summary>
+    public bool Broken { get; set; }
+
+    private void Check()
+    {
+        if (Broken) throw new IOException("the files are locked");
+    }
+
     public (DateTimeOffset From, DateTimeOffset To)? AskedBetween { get; private set; }
 
     public ChatInfo Add(string id, string title, ChatState state = ChatState.Done, string[]? reply = null, int images = 0, params ChatMessage[] messages)
@@ -27,10 +36,15 @@ public sealed class FakeChats : IChatCatalog, IChatReplies
 
     public IReadOnlyList<ChatInfo> List(string? query = null, int limit = 40, DateTimeOffset? before = null)
     {
+        Check();
         lock (_chats) return _chats.Where(c => query is null || c.Title.Contains(query, StringComparison.OrdinalIgnoreCase)).Take(limit).ToList();
     }
 
-    public ChatInfo? Find(string id) { lock (_chats) return _chats.FirstOrDefault(c => c.Id == id); }
+    public ChatInfo? Find(string id)
+    {
+        Check();
+        lock (_chats) return _chats.FirstOrDefault(c => c.Id == id);
+    }
 
     public ChatPage? Messages(string id, int limit = 40, string? before = null) =>
         Find(id) is { } chat ? new ChatPage(chat, _messages[id].TakeLast(limit).ToList(), _messages[id].Count > limit) : null;
