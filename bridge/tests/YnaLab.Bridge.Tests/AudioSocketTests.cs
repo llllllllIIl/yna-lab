@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Audio;
 using YnaLab.Bridge.Events;
@@ -161,6 +162,24 @@ public class AudioSocketTests
         await AudioRig.EventuallyAsync(() => !pc.Audio.IsStreaming);
         pc.Time.Advance(AudioBroadcaster.Grace);
         await AudioRig.EventuallyAsync(() => pc.Source.Stops == 1);
+    }
+
+    [Fact]
+    public async Task Closing_the_bridge_does_not_wait_for_who_is_listening()
+    {
+        var encoders = new FakeEncoderFactory();
+        using var pc = new Pc(encoders);
+        var token = await pc.App.PairAsync();
+        await using var ws = await WsClient.ConnectAsync(pc.App, "/ws/audio");
+        await ReceiveTextAsync(ws);
+        var mp3 = pc.App.CreateClient().GetAsync($"/audio/stream.mp3?token={token}"); // answers when the stream is over
+        await AudioRig.EventuallyAsync(() => encoders.StartCount == 1);
+
+        pc.App.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+
+        var cut = await Record.ExceptionAsync(() => ws.Socket.ReceiveAsync(new byte[64], CancellationToken.None).WaitAsync(AudioRig.Patience));
+        Assert.IsNotType<TimeoutException>(cut);
+        await mp3.WaitAsync(AudioRig.Patience);
     }
 
     [Fact]

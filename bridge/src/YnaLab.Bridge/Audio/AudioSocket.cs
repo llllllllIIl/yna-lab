@@ -7,7 +7,7 @@ namespace YnaLab.Bridge.Audio;
 /// <summary>WebSocket /ws/audio: the format, then one binary message per packet.</summary>
 internal static class AudioSocket
 {
-    public static async Task HandleAsync(HttpContext ctx, AudioBroadcaster audio, TimeProvider time)
+    public static async Task HandleAsync(HttpContext ctx, AudioBroadcaster audio, TimeProvider time, IHostApplicationLifetime bridge)
     {
         if (!ctx.WebSockets.IsWebSocketRequest || CodecOf(ctx.Request.Query["codec"]) is not { } codec)
         {
@@ -16,7 +16,7 @@ internal static class AudioSocket
         }
 
         using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
-        using var connection = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
+        using var connection = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, bridge.ApplicationStopping);
         var closed = WaitForCloseAsync(socket, connection);
         try
         {

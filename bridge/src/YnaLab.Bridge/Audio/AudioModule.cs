@@ -22,7 +22,9 @@ public static class AudioModule
     {
         app.MapGet("/audio/stream.mp3", async (HttpContext ctx, AudioBroadcaster audio) =>
         {
-            var ct = ctx.RequestAborted;
+            // Without the second one the bridge would play on for half a minute before it closes.
+            using var over = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, app.Lifetime.ApplicationStopping);
+            var ct = over.Token;
             AudioListener listener;
             try
             {
