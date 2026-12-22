@@ -1,0 +1,16 @@
+namespace YnaLab.Bridge.Config;
+
+public sealed record DeviceToken(string Hash, string DeviceName, DateTimeOffset CreatedAt);
+
+/// <summary>What config.json holds. New properties need a default, so that older files keep loading.</summary>
+public sealed class BridgeConfig
+{
+    /// <summary>Tells this PC from another one with the same address. Created once, never changed.</summary>
+    public string? BridgeId { get; set; }
+
+    public List<DeviceToken> Tokens { get; set; } = [];
+    public bool AdMute { get; set; } = true;
+    public string? WorkspaceDir { get; set; }
+    public float[]? EqGainsDb { get; set; }
+    public string? EqPreset { get; set; }
+}
