@@ -1,9 +1,13 @@
-import SwiftUI
 import UIKit
 
-/// The app stays upright; only the PC screen may turn.
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// The app stays upright; only the PC screen may turn.
     @MainActor static var allowed: UIInterfaceOrientationMask = .portrait
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        AppModel.shared.notifications.start()
+        return true
+    }
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         Self.allowed

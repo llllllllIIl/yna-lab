@@ -11,12 +11,16 @@ final class AppModel {
     let store: ModelContainer
     let router: Router
     let banners: Banners
+    let notifications: PhoneNotifications
     let connection: Connection
     let events: EventStream
     let sound: AudioSessionOwner
     let avatar: AvatarStore
+    let dictation: Dictation
     let inbox: ClaudeInbox
+    let pc: PCModel
     let music: MusicModel
+    let photos: PhotosModel
     let agenda: AgendaStore
     let alarms: AlarmService
     let call: CallCenter
@@ -28,14 +32,18 @@ final class AppModel {
         store = Storage.open()
         router = Router()
         banners = Banners()
+        notifications = PhoneNotifications()
         connection = Connection()
         events = EventStream(connection: connection)
         sound = AudioSessionOwner()
         avatar = AvatarStore()
-        inbox = ClaudeInbox(connection: connection, events: events, router: router)
-        music = MusicModel(connection: connection, events: events, sound: sound)
-        agenda = AgendaStore(store: store)
-        alarms = AlarmService(store: store, router: router)
+        dictation = Dictation(sound: sound)
+        inbox = ClaudeInbox(connection: connection, events: events, router: router, banners: banners, notifications: notifications)
+        pc = PCModel(connection: connection, events: events, banners: banners)
+        music = MusicModel(connection: connection, events: events, sound: sound, banners: banners)
+        photos = PhotosModel(banners: banners)
+        agenda = AgendaStore(store: store, notifications: notifications)
+        alarms = AlarmService(store: store, router: router, banners: banners, notifications: notifications)
         call = CallCenter()
         call.app = self
         router.startCall = { [weak self] in self?.call.start($0) }
@@ -57,6 +65,7 @@ final class AppModel {
         connection.becameActive()
         events.run(true)
         alarms.becameActive()
+        photos.becameActive()
     }
 
     func wentToBackground() {

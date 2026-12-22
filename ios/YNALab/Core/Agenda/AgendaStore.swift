@@ -7,8 +7,12 @@ import SwiftData
 @Observable
 final class AgendaStore {
     @ObservationIgnored private let store: ModelContainer
+    @ObservationIgnored private let notifications: PhoneNotifications
 
-    init(store: ModelContainer) { self.store = store }
+    init(store: ModelContainer, notifications: PhoneNotifications) {
+        self.store = store
+        self.notifications = notifications
+    }
 
     /// The appointments Claude knows during a call (docs/api.md, Context.agenda).
     func forClaude(now: Date) -> [JSONValue] { [] }

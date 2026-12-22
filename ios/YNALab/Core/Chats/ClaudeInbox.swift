@@ -11,10 +11,14 @@ final class ClaudeInbox {
 
     @ObservationIgnored private let connection: Connection
     @ObservationIgnored private let router: Router
+    @ObservationIgnored private let banners: Banners
+    @ObservationIgnored private let notifications: PhoneNotifications
 
-    init(connection: Connection, events: EventStream, router: Router) {
+    init(connection: Connection, events: EventStream, router: Router, banners: Banners, notifications: PhoneNotifications) {
         self.connection = connection
         self.router = router
+        self.banners = banners
+        self.notifications = notifications
         events.onEvent { [weak self] in self?.receive($0) }
     }
 

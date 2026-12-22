@@ -52,12 +52,9 @@ struct RootView: View {
         }
         .animation(.easeOut(duration: 0.15), value: router.tab)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if router.showsTabBar {
-                VStack(spacing: 0) {
-                    if call.isActive { CallBar() }
-                    TabBar()
-                }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+            VStack(spacing: 0) {
+                if call.isActive { CallBar().transition(.move(edge: .bottom).combined(with: .opacity)) }
+                if router.showsTabBar { TabBar().transition(.move(edge: .bottom).combined(with: .opacity)) }
             }
         }
         .animation(Theme.Motion.panel, value: router.showsTabBar)

@@ -8,10 +8,14 @@ import SwiftData
 final class AlarmService {
     @ObservationIgnored private let store: ModelContainer
     @ObservationIgnored private let router: Router
+    @ObservationIgnored private let banners: Banners
+    @ObservationIgnored private let notifications: PhoneNotifications
 
-    init(store: ModelContainer, router: Router) {
+    init(store: ModelContainer, router: Router, banners: Banners, notifications: PhoneNotifications) {
         self.store = store
         self.router = router
+        self.banners = banners
+        self.notifications = notifications
     }
 
     func start() {}

@@ -4,7 +4,6 @@ import SwiftUI
 struct PCStateCard: View {
     @Environment(Connection.self) private var connection
     @Environment(Router.self) private var router
-    @Environment(\.openURL) private var openURL
 
     var body: some View {
         switch connection.state {
@@ -17,9 +16,7 @@ struct PCStateCard: View {
         case .outdatedPC:
             card(.download, "Il programma sul PC è vecchio", "Aggiornalo per usare questa versione dell'app.", key: "Riprova") { connection.kick() }
         case .offline where connection.localNetworkDenied:
-            card(.wifi, "L'app non può usare la rete di casa", "Attiva «Rete locale» per YNA Lab nelle impostazioni dell'iPhone.", key: "Apri Impostazioni") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
+            card(.wifi, "L'app non può usare la rete di casa", "Attiva «Rete locale» per YNA Lab nelle impostazioni dell'iPhone.", key: "Apri Impostazioni") { PhoneSettings.open() }
         case .offline:
             card(.pc, "\(connection.pcName ?? "Il PC") non risponde", offlineText, key: "Riprova") { connection.kick() }
         }
