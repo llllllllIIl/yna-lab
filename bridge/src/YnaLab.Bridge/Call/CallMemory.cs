@@ -5,7 +5,7 @@ using YnaLab.Bridge.Chats;
 namespace YnaLab.Bridge.Call;
 
 /// <summary>An appointment as the phone tells it. Times are those of the phone.</summary>
-public sealed record AgendaEvent(string Id, string Title, DateTime Start, DateTime End, bool Priority = false, bool Done = false);
+public sealed record AgendaEvent(string Id, string Title, DateTime Start, DateTime End, bool Priority = false, bool Done = false, string Notes = "");
 
 /// <summary>Weekdays: 1 = Sunday … 7 = Saturday, empty = once.</summary>
 public sealed record AlarmClock(string Id, int Hour, int Minute, IReadOnlyList<int> Weekdays, string Label, bool Enabled);
