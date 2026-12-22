@@ -15,4 +15,14 @@ internal static class SensitivePaths
         var p = path.Replace('/', '\\').ToLowerInvariant();
         return Parts.Any(part => p.Contains(part, StringComparison.Ordinal));
     }
+
+    /// <summary>For a file to write: also another PC, the data of programs, and the hidden configuration files (.gitconfig).</summary>
+    public static bool IsDelicateFile(string fullPath)
+    {
+        var p = fullPath.ToLowerInvariant();
+        return Contains(p)
+            || p.StartsWith(@"\\", StringComparison.Ordinal)
+            || p.Contains(@"\appdata\", StringComparison.Ordinal) && !p.Contains(@"\appdata\local\temp\", StringComparison.Ordinal)
+            || Path.GetFileName(p).StartsWith('.');
+    }
 }

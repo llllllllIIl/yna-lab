@@ -8,14 +8,36 @@ public enum Risk { Low, Normal, High }
 /// <summary>Why something is high, the most serious first.</summary>
 public enum RiskReason { Delete, ShutDown, ClosePrograms, Send, Install, WindowsSettings, RunOther, Overwrite, Unclear, None }
 
-public readonly record struct RiskVerdict(Risk Risk, RiskReason Reason)
+public readonly record struct RiskVerdict
 {
-    public static readonly RiskVerdict Low = new(Risk.Low, RiskReason.None);
-    public static readonly RiskVerdict Normal = new(Risk.Normal, RiskReason.None);
-    public static RiskVerdict High(RiskReason reason) => new(Risk.High, reason);
+    private readonly int _reasons;
 
-    public RiskVerdict Worst(RiskVerdict other) =>
-        other.Risk > Risk || other.Risk == Risk && other.Reason < Reason ? other : this;
+    private RiskVerdict(Risk risk, int reasons)
+    {
+        Risk = risk;
+        _reasons = reasons;
+    }
+
+    public static readonly RiskVerdict Low = new(Risk.Low, 0);
+    public static readonly RiskVerdict Normal = new(Risk.Normal, 0);
+    public static RiskVerdict High(RiskReason reason) => new(Risk.High, 1 << (int)reason);
+
+    public Risk Risk { get; }
+
+    /// <summary>The most serious reason.</summary>
+    public RiskReason Reason => Reasons.FirstOrDefault(RiskReason.None);
+
+    /// <summary>Everything that makes it high, the most serious first.</summary>
+    public IEnumerable<RiskReason> Reasons
+    {
+        get
+        {
+            var reasons = _reasons;
+            return Enum.GetValues<RiskReason>().Where(r => (reasons & 1 << (int)r) != 0);
+        }
+    }
+
+    public RiskVerdict Worst(RiskVerdict other) => new((Risk)Math.Max((int)Risk, (int)other.Risk), _reasons | other._reasons);
 }
 
 /// <summary>
