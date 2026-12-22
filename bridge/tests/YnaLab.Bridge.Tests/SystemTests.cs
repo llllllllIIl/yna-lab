@@ -113,6 +113,24 @@ public class SystemTests
 
 public class WindowsSystemStatsTests
 {
+    /// <summary>With the PC at 100 % one sample can take longer than the pause between two: they must not pile up on the threads of the bridge.</summary>
+    [Fact]
+    public async Task A_slow_sample_never_runs_twice_at_the_same_time()
+    {
+        int running = 0, most = 0, done = 0;
+        using var stats = new WindowsSystemStats(() =>
+        {
+            most = Math.Max(most, Interlocked.Increment(ref running));
+            Thread.Sleep(60);
+            Interlocked.Decrement(ref running);
+            Interlocked.Increment(ref done);
+            return 1;
+        }, TimeSpan.FromMilliseconds(5));
+        for (var i = 0; i < 1000 && Volatile.Read(ref done) < 5; i++) await Task.Delay(10);
+        Assert.True(done >= 5);
+        Assert.Equal(1, most);
+    }
+
     [Fact]
     public async Task Real_stats_report_ram_and_cpu_after_two_samples()
     {
