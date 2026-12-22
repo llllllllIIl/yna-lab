@@ -384,6 +384,31 @@ public sealed class NotificationTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task What_is_still_to_read_is_not_forgotten_because_its_file_is_busy()
+    {
+        using var folder = new TempFolder();
+        string id, saved;
+        using (var lab = new ChatLab(folder.Path))
+        {
+            await lab.LookAsync();
+            var file = lab.Chat();
+            id = file.Id;
+            file.Human("Ciao");
+            file.After(60).Claude("Quale preferisci?");
+            await lab.AfterAsync(100);
+            saved = Path.Combine(lab.App.Options.DataDir, "notifications.json");
+        }
+        using (var lab = new ChatLab(folder.Path))
+        {
+            using (new FileStream(saved, FileMode.Open, FileAccess.Read, FileShare.None))
+                await Assert.ThrowsAnyAsync<IOException>(lab.LookAsync);
+            await lab.LookAsync();
+            Assert.True(lab.Catalog.Find(id)!.Unread);
+            Assert.Equal(1, (await lab.GetJsonAsync("/notifications")).GetArrayLength());
+        }
+    }
+
     /// <summary>Claude Code begins a copy of a chat with the same lines, the same ids included.</summary>
     [Fact]
     public async Task A_copy_made_on_the_pc_does_not_tell_the_old_answer_again()

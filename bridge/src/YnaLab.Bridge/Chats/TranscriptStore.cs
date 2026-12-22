@@ -10,8 +10,17 @@ internal sealed class TranscriptStore(string folder, ILogger log)
 
     private sealed record Saved(int Version, Transcript Transcript);
 
-    public Transcript? Load(string chatId) =>
-        SavedJson.Read<Saved>(PathOf(chatId), log) is { Version: Version, Transcript: { } chat } && chat.Id == chatId ? chat : null;
+    public Transcript? Load(string chatId)
+    {
+        try
+        {
+            return SavedJson.Read<Saved>(PathOf(chatId), log) is { Version: Version, Transcript: { } chat } && chat.Id == chatId ? chat : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     public void Save(Transcript chat)
     {

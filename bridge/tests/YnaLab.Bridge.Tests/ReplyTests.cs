@@ -137,6 +137,21 @@ public sealed class ReplyTests : IDisposable
         Assert.Equal(passed, claude.ValueOf("--permission-mode"));
     }
 
+    /// <summary>The user can become more careful without writing anything after it.</summary>
+    [Fact]
+    public async Task The_way_of_asking_permission_can_change_after_the_last_message()
+    {
+        var file = _lab.ChatInRealFolder();
+        file.Record("user", "Ciao", r =>
+        {
+            r["origin"] = new System.Text.Json.Nodes.JsonObject { ["kind"] = "human" };
+            r["permissionMode"] = "auto";
+        });
+        file.Raw("""{"type":"permission-mode","permissionMode":"plan","sessionId":"x"}""" + "\n");
+        await SendAsync(file.Id);
+        Assert.Equal("plan", _lab.Claude.Started.Single().ValueOf("--permission-mode"));
+    }
+
     [Fact]
     public async Task A_second_message_goes_to_the_same_claude()
     {
@@ -270,6 +285,31 @@ public sealed class ReplyTests : IDisposable
             List<string?> states = [];
             for (var i = 0; i < 4; i++) states.Add(JsonDocument.Parse(await phone.NextAsync(CancellationToken.None)).RootElement.GetProperty("state").GetString());
             Assert.Equal(["sent", "delivered", "working", "answered"], states);
+        }
+    }
+
+    /// <summary>An antivirus or a backup can hold a file for a moment, right while the bridge starts.</summary>
+    [Fact]
+    public async Task What_was_sent_is_not_forgotten_because_its_file_is_busy()
+    {
+        using var folder = new TempFolder();
+        var reply = new { text = "Vai", via = "auto", clientId = Guid.NewGuid() };
+        string chatId, ticket, log;
+        using (var lab = new ChatLab(folder.Path))
+        {
+            var file = lab.ChatInRealFolder();
+            file.Human("Ciao");
+            chatId = file.Id;
+            ticket = await (await lab.Http.PostAsJsonAsync($"/chats/{chatId}/reply", reply)).Content.ReadAsStringAsync();
+            log = Path.Combine(lab.App.Options.DataDir, "replies.json");
+        }
+        using (var lab = new ChatLab(folder.Path))
+        {
+            using (new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.None))
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, (await lab.Http.PostAsJsonAsync($"/chats/{chatId}/reply", reply)).StatusCode);
+            var again = await lab.Http.PostAsJsonAsync($"/chats/{chatId}/reply", reply);
+            Assert.Equal(ticket, await again.Content.ReadAsStringAsync());
+            Assert.Empty(lab.Claude.Started);
         }
     }
 

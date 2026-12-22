@@ -17,7 +17,7 @@ internal static partial class SessionLine
     {
         "api-request", "api-request-blob", "api-request-route", "api-request-shape", "artifact-autoreact-ledger", "atis-latch",
         "bridge-session", "call-started", "cost-state", "data-flow-incomplete", "data-flow-records", "denial-counts", "derived-from",
-        "file-history-delta", "file-history-snapshot", "last-prompt", "mode", "permission-mode", "session-owner", "summary", "system",
+        "file-history-delta", "file-history-snapshot", "last-prompt", "mode", "session-owner", "summary", "system",
         "tools-used",
     }.ToFrozenSet();
 
@@ -116,6 +116,7 @@ internal static partial class SessionLine
             case "agent-name": SetTitle(RecordKind.AgentName); break;
             case "ai-title": SetTitle(RecordKind.AiTitle); break;
             case "relocated": record.Kind = RecordKind.Relocated; break;
+            case "permission-mode": break; // the mode alone is read above
 
             default:
                 if (!NotNeeded.Contains(type)) record.Kind = RecordKind.Unknown;

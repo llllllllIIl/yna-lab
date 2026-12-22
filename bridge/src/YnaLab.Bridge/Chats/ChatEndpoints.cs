@@ -68,6 +68,11 @@ internal static class ChatEndpoints
             {
                 return Conflict(e.Message);
             }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Without the list of what was sent, the same message could go twice.
+                return Results.Json(new { error = "Il PC è occupato in questo momento. Riprova." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
         });
 
         routes.MapPost("/{id}/read", (string id, IChatCatalog chats, Notifications notifications, ChatMonitor monitor) =>

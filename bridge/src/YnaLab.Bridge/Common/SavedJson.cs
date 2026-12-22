@@ -5,16 +5,19 @@ namespace YnaLab.Bridge.Common;
 /// <summary>Small files of the bridge's data folder. Writing goes through a second file, so a power cut leaves the old one whole.</summary>
 internal static class SavedJson
 {
-    /// <summary>Null if there is no file or it cannot be read any more.</summary>
+    /// <summary>
+    /// Null if there is no file or it is damaged. A file that somebody else holds for a moment throws, as any other file does:
+    /// starting again empty would lose what is in it at the next writing.
+    /// </summary>
     public static T? Read<T>(string path, ILogger log) where T : class
     {
         try
         {
             return File.Exists(path) ? JsonSerializer.Deserialize<T>(File.ReadAllBytes(path)) : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or NotSupportedException or InvalidOperationException)
+        catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException)
         {
-            log.LogWarning("{File} could not be read and starts again empty: {Reason}", Path.GetFileName(path), e.Message);
+            log.LogWarning("{File} is damaged and starts again empty: {Reason}", Path.GetFileName(path), e.Message);
             return null;
         }
     }
