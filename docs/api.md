@@ -5,18 +5,22 @@ Base URL: `http://<PC address or Tailscale name>:8765`. JSON uses camelCase.
 ## Access
 
 - Only requests from the local network (10/8, 172.16/12, 192.168/16, 169.254/16), Tailscale (100.64/10, fd7a:115c:a1e0::/48) and the PC itself are accepted; anything else gets `403`.
-- The `Host` header must be an IP address, `localhost`, a single-label name or `*.ts.net` (DNS-rebinding protection).
-- Every route except `GET /health` and `POST /pair` needs the device token: `Authorization: Bearer <token>` or `?token=<token>` (for WebSockets and the audio stream). Missing or invalid token: `401 {"error":"non abbinato"}`.
+- The `Host` header must be an IP address, `localhost`, a single-label name, `<this PC's name>.local` or `*.ts.net` (DNS-rebinding protection).
+- Every route except `GET /health` and `POST /pair` needs the device token: `Authorization: Bearer <token>` or `?token=<token>` (for WebSockets and the audio stream). Missing or invalid token: `401 {"error":"non abbinato"}`. `503` when the bridge cannot read its own settings: try again, the pairing is still valid.
+- New fields and messages can appear at any time: ignore the ones you do not know.
 
 ## Pairing
 
 | Route | Body | Response |
 |---|---|---|
-| `GET /health` | — | `{"name":"YNA Lab","version":"0.1.0+…","hostname":"…"}` |
-| `POST /pair` | `{"code":"123456","deviceName":"iPhone"}` | `200 {"token":"…"}` · `401 {"error":"codice errato"}` · `429` after 5 wrong codes (locked for 5 minutes) |
-| `GET /pairing` | — | HTML page with the 6-digit code. **Only from the PC itself** with a `localhost` host. The code changes after every successful pairing. |
+| `GET /health` | — | `{"name":"YNA Lab","version":"2.0.0+…","hostname":"PC-CASA","id":"<guid>","api":2}`. `id` never changes: it tells this PC from another one that got the same address |
+| `POST /pair` | `{"code":"123456","deviceName":"iPhone"}` | `200 {"token":"…","id":"<guid>","name":"PC-CASA"}` · `401 {"error":"codice errato"}` · `429` after 5 wrong codes (locked for 5 minutes) |
+| `GET /pairing` | — | HTML page with the QR code and the 6-digit code. **Only from the PC itself** with a `localhost` host. The code changes after every successful pairing and every 10 minutes. |
+| `GET /network` | — | `{"id":"<guid>","name":"PC-CASA","port":8765,"addresses":[{"host":"192.168.1.20","kind":"lan"},{"host":"pc-casa.local","kind":"mdns"},{"host":"100.101.102.103","kind":"tailscale"}]}`, best first. `kind`: `lan`, `hotspot` (the iPhone's), `mdns`, `tailscale` |
 
-Store the token in the iPhone Keychain. It does not expire.
+The QR code contains `ynalab://pair?v=1&id=<guid>&name=<PC name>&code=<6 digits>&p=8765&h=<address>&h=<address>…` (at most 6 addresses, best first). The app always asks before pairing.
+
+Store the token in the iPhone Keychain. It does not expire. Never send it to a PC whose `id` is different.
 
 ## PC status and actions
 
@@ -24,7 +28,7 @@ Store the token in the iPhone Keychain. It does not expire.
 |---|---|---|
 | `GET /status` | — | `{"hostname":"…","cpu":25.5,"ram":82,"gpu":2.3,"streaming":false,"shutdownAt":null}` (`gpu` may be `null`; `shutdownAt` is ISO-8601 while a shutdown is scheduled) |
 | `POST /actions/lock` | — | `204` |
-| `POST /actions/sleep` | — | `204` |
+| `POST /actions/sleep` | — | `202`: the PC goes to sleep a moment after the answer |
 | `POST /actions/shutdown` | `{"delayMinutes":5}` (0–120) | `204` · `400` out of range |
 | `POST /actions/cancel-shutdown` | — | `204` |
 
@@ -95,7 +99,7 @@ A notification is born when a chat finishes its turn and has pictures to show, a
 One connection for everything that changes on the PC while the app is open. Every message has a growing `seq`; reconnect with the last one received. Phone → bridge: `{"type":"watch","topics":["status","media"]}` chooses the live topics (none at the start).
 
 ```json
-{"type":"hello","seq":812,"unread":3,"chats":[Chat, …]}
+{"type":"hello","seq":812,"unread":3,"chats":[Chat, …],"status":{…},"media":{…},"volume":64}
 {"type":"chat","seq":813,"chat":Chat}
 {"type":"notification","seq":814,"notification":Notification,"unread":4}
 {"type":"notification_withdrawn","seq":815,"id":"…","unread":3}
@@ -103,10 +107,12 @@ One connection for everything that changes on the PC while the app is open. Ever
 {"type":"delivery","seq":817,"id":"<deliveryId>","clientId":"…","chatId":"…","state":"delivered","text":null}
 {"type":"status","seq":818,"status":{…as GET /status…}}
 {"type":"media","seq":819,"media":{…as GET /media, or null…},"volume":64}
+{"type":"voices","seq":820,"install":{…as in GET /voices…}}
+{"type":"notice","seq":821,"code":"audio","text":"Non riesco a catturare l'audio del PC."}
 {"type":"reset"}
 ```
 
-- `hello` carries the open chats. `reset`: too much was missed, reload the lists.
+- `hello` carries the open chats and the present state of the PC. `reset`: too much was missed, reload the lists.
 - `delivery.state`: `sent` → `delivered` → `working` → `answered`; or `uncertain` (no proof after 30 s) or `failed`, both with a sentence for the user in `text`.
 - `status` arrives every 2 s and `media` at every change, only while watched.
 
@@ -215,9 +221,11 @@ Bridge → phone:
 
 | Route | Body | Response |
 |---|---|---|
-| `GET /media` | — | `{"title","artist","album","durationMs","positionMs","isPlaying","shuffle","repeat":"off"|"track"|"list","sourceApp","hasArtwork","isAd"}` · `204` when nothing plays |
-| `GET /media/artwork` | — | image (`image/jpeg` or `image/png`) · `404` |
+| `GET /media` | — | `{"title","artist","album","durationMs","positionMs","isPlaying","shuffle","repeat":"off"|"track"|"list","sourceApp","hasArtwork","isAd","artworkId":"3f2a…"|null,"canSeek","canNext","canPrevious","canShuffle","canRepeat"}` · `204` when nothing plays |
+| `GET /media/artwork?id=<artworkId>` | — | image (`image/jpeg` or `image/png`), cached with the `id` · `404` |
 | `POST /media/{play|pause|toggle|next|previous|shuffle|repeat}` | — | `204` · `404` unknown command |
+| `POST /media/seek` | `{"positionMs":63000}` | `204` · `409` when the player cannot seek |
+| `POST /media/open` | `{"query":"night owls"}` (up to 100 characters, empty for the home page) | `204`: opens the Spotify search on the PC · `400` |
 | `GET /volume` | — | `{"percent":78}` (PC master volume) |
 | `POST /volume` | `{"percent":40}` (0–100) | `204` · `400` |
 | `GET /settings` | — | `{"adMute":true}` |
@@ -227,13 +235,49 @@ With `adMute` on, the bridge mutes the app playing a Spotify ad and unmutes it a
 
 ## Audio streaming
 
+### WebSocket `GET /ws/audio?token=…&codec=pcm16|aac`
+
+Everything the PC plays, with a short delay. `pcm16` (1.4 Mbit/s) for the home network, `aac` (AAC-LC, 160 kbit/s) for the rest. The sound is not equalized: the app does it.
+
+First message (text), sent again if the format changes: `{"type":"format","codec":"pcm16","sampleRate":44100,"channels":2,"framesPerPacket":882}`. Then **binary** packets, little-endian:
+
+| Offset | Type | Field |
+|---|---|---|
+| 0 | u8 | version, 1 |
+| 1 | u8 | flags: bit 0 something was lost before this packet, bit 1 silence (no payload) |
+| 2 | u16 | audio frames in this packet |
+| 4 | u32 | packet number |
+| 8 | i64 | capture time, milliseconds since the stream began |
+| 16 | … | interleaved 16-bit samples, or exactly one AAC frame without its ADTS header |
+
+While the PC is quiet a silence packet leaves every 200 ms: no packet for 2 s means that the link is gone. `{"type":"error","message":"…"}`, then the connection closes, when the audio cannot be captured.
+
+### Older routes
+
 | Route | Response |
 |---|---|
 | `GET /audio/stream.mp3?token=…` | endless MP3 (`audio/mpeg`, 48 kHz stereo, 192 kbit/s) of everything the PC plays; silence when the PC is quiet so the connection stays up. `503` if audio capture can't start. Typical delay 2–4 s. |
 | `GET /audio/eq` | `{"gainsDb":[…10 values],"preset":"flat","bands":[32,64,125,250,500,1000,2000,4000,8000,16000],"presets":["flat","bass","vocal","treble"]}` |
 | `POST /audio/eq` | `{"gainsDb":[6,5,4,2,0,0,0,0,0,0],"preset":"bass"}` → `204` · `400` (10 values between -12 and +12 dB) |
 
-The equalizer only affects what reaches the phone, immediately. The PC stays awake while someone listens (plus 10 s).
+This equalizer only affects the MP3. The PC stays awake while someone listens (plus 10 s).
+
+## Voices
+
+The PC can speak Claude's sentences in a call with its own voices. They are one download, made only when the user asks for it in the app.
+
+| Route | Response |
+|---|---|
+| `GET /voices` | `{"install":{"state":"missing"|"downloading"|"installed"|"failed","done":0,"total":145295768,"error":null},"voices":[{"id":"F1","name":"Donna 1","description":"…","installed":false,"sizeMb":145}]}` |
+| `POST /voices/install` | `202`; the progress is in `GET /voices` and in the `voices` events |
+| `DELETE /voices` | `204`: removes the download |
+| `GET /voices/{id}/sample` | `audio/wav`, one sentence · `404` · `409` not installed |
+
+## Diagnostics
+
+| Route | Response |
+|---|---|
+| `POST /diagnostics/phone` | the app's own log (JSON lines, at most 2 MB, `Content-Encoding: gzip` accepted) → `204` · `413`. It stays on this PC, in the bridge's log folder |
 
 ## PC screen
 
