@@ -109,6 +109,13 @@ struct BridgeClient: Sendable {
     func removeVoices() async throws { _ = try await send("DELETE", "/voices") }
     func voiceSample(_ id: String) async throws -> Data { try await raw("GET", "/voices/\(id)/sample", patience: .list) }
 
+    // MARK: Calls
+
+    /// What the iPhone's screen ("screen") or its camera ("camera") shows now.
+    func sendPhoneFrame(_ jpeg: Data, source: String) async throws {
+        _ = try await raw("POST", "/phone/frame", [URLQueryItem(name: "source", value: source)], body: jpeg, contentType: "image/jpeg")
+    }
+
     // MARK: Addresses
 
     /// For BridgeSocket. The token travels in a header, never in the address.

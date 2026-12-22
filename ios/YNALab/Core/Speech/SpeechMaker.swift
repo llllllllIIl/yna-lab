@@ -7,6 +7,8 @@ protocol SpeechMaker: AnyObject {
     func make(_ text: String, piece: @escaping @MainActor (AVAudioPCMBuffer?) -> Void)
     /// Nobody wants what is being made any more.
     func cancel()
+    /// The system's sound started again.
+    func renew()
 }
 
 /// The voices of the iPhone. One for a whole call: it is slow to wake up.
@@ -78,7 +80,6 @@ final class PhoneVoice: SpeechMaker {
         synthesizer.stopSpeaking(at: .immediate)
     }
 
-    /// After a reset of the system's sound the old one stays mute.
     func renew() {
         cancel()
         synthesizer = AVSpeechSynthesizer()
@@ -111,6 +112,7 @@ final class QuietVoice: SpeechMaker {
     }
 
     func cancel() { round += 1 }
+    func renew() { cancel() }
 
     /// Syllables: a low note that opens and closes four times a second.
     static func murmur(seconds: Double) -> AVAudioPCMBuffer? {

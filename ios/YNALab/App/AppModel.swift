@@ -48,6 +48,7 @@ final class AppModel {
         alarms = AlarmService(store: store, router: router, banners: banners, notifications: notifications)
         call = CallCenter()
         call.app = self
+        dictation.problem = { [weak self] in self?.banners.problem($0, $1) }
         router.startCall = { [weak self] in self?.call.start($0) }
     }
 
