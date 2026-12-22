@@ -35,7 +35,22 @@ internal sealed class ChatIndex
 
     public IEnumerable<Transcript> Chats => _chats.Values;
 
+    /// <summary>The chats that are there but could not be read at the last look: somebody else holds their file.</summary>
+    public IReadOnlyCollection<string> Unreadable { get; private set; } = [];
+
     public Transcript? Find(string id) => _chats.GetValueOrDefault(id);
+
+    /// <summary>Claude Code begins a copy of a chat with the same records: what another chat has too is not new.</summary>
+    public bool IsInAnotherChat(string recordId, string chatId)
+    {
+        foreach (var chat in Chats)
+        {
+            if (string.Equals(chat.Id, chatId, StringComparison.OrdinalIgnoreCase)) continue;
+            lock (chat.Gate)
+                if (chat.Entries.Exists(e => e.Id == recordId)) return true;
+        }
+        return false;
+    }
 
     /// <summary>For who asks while the first reading goes on: better a moment later than "it does not exist".</summary>
     public Task WaitForFirstReadingAsync(CancellationToken ct) => IsComplete ? Task.CompletedTask : RefreshAsync(FirstReadingPatience, ct);
@@ -63,6 +78,7 @@ internal sealed class ChatIndex
     private void Refresh(CancellationToken ct)
     {
         if (Files() is not { } files) return;
+        List<string> unreadable = [];
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
@@ -73,8 +89,10 @@ internal sealed class ChatIndex
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 _log.LogDebug("A session file could not be read now: {Reason}", e.Message);
+                unreadable.Add(IdOf(file));
             }
         }
+        Unreadable = unreadable;
 
         var ids = files.Select(IdOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var gone = _chats.Keys.Where(id => !ids.Contains(id)).ToList();

@@ -7,7 +7,7 @@ namespace YnaLab.Bridge.Events;
 /// Decides when a chat deserves the user's attention: once for each finished turn, question or approval,
 /// and never for something the user has already seen on the PC.
 /// </summary>
-internal sealed class NotificationRules(Notifications notifications, IUserPresence user, ConfigStore config, TimeProvider time)
+internal sealed class NotificationRules(Notifications notifications, ChatIndex index, IUserPresence user, ConfigStore config, TimeProvider time)
 {
     /// <summary>Claude can pause for a moment and go on: a turn is over when nothing moves for this long.</summary>
     private static readonly TimeSpan Settled = TimeSpan.FromSeconds(2.5);
@@ -25,7 +25,8 @@ internal sealed class NotificationRules(Notifications notifications, IUserPresen
     private sealed record Fact(string? Kind, string Text, DateTimeOffset At, string? End, string? Request, bool IsShort = false);
 
     /// <param name="chats">All the chats of the user, after every one of them was read.</param>
-    public void Check(IReadOnlyList<ChatSnapshot> chats)
+    /// <param name="unreadable">Chats that exist but could not be read now.</param>
+    public void Check(IReadOnlyList<ChatSnapshot> chats, IReadOnlyCollection<string> unreadable)
     {
         if (notifications.IsFirstStart)
         {
@@ -37,7 +38,7 @@ internal sealed class NotificationRules(Notifications notifications, IUserPresen
             notifications.Withdraw(chat.Info.Id, chat.LastPersonId, RequestOf(chat));
             if (FactOf(chat) is { } fact) Tell(chat, fact);
         }
-        notifications.KeepOnly(chats.Select(c => c.Info.Id).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        notifications.KeepOnly(chats.Select(c => c.Info.Id).Concat(unreadable).ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
     /// <summary>The first line that fits wins.</summary>
@@ -77,15 +78,19 @@ internal sealed class NotificationRules(Notifications notifications, IUserPresen
     {
         var info = chat.Info;
         var seen = notifications.SeenOf(info.Id);
-        notifications.See(info.Id, new SeenMark(fact.End ?? seen.End, fact.Request ?? seen.Request));
         // After an answer in a few seconds the user is most likely still there.
-        if (fact.Kind is null || fact.IsShort || time.GetUtcNow() - fact.At > TooOld) return;
+        var isNews = fact.Kind is not null && !fact.IsShort && time.GetUtcNow() - fact.At <= TooOld
+            && !(seen.End is null && fact.End is not null && index.IsInAnotherChat(fact.End, info.Id));
+        // Before the mark: if the settings cannot be read now, the next look tries again.
+        var isWanted = isNews && IsWanted(fact.Kind!, info.Id);
+        notifications.See(info.Id, new SeenMark(fact.End ?? seen.End, fact.Request ?? seen.Request));
+        if (!isNews) return;
 
         var isThere = user.IsLookingAtClaude();
         if (!isThere) notifications.MarkUnread(info.Id, chat.LastPersonId);
-        if (!IsWanted(fact.Kind, info.Id)) return;
+        if (!isWanted) return;
         notifications.Add(
-            new Notification($"{info.Id}:{fact.End ?? fact.Request}:{fact.Kind}", fact.Kind, new NotificationChat(info.Id, info.Title), fact.Text, fact.At,
+            new Notification($"{info.Id}:{fact.End ?? fact.Request}:{fact.Kind}", fact.Kind!, new NotificationChat(info.Id, info.Title), fact.Text, fact.At,
                 fact.Request is null ? [.. chat.Turn!.Shown.Take(PicturesShown)] : [], isThere),
             chat.LastPersonId, fact.Request);
     }

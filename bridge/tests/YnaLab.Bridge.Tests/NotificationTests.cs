@@ -354,6 +354,72 @@ public sealed class NotificationTests : IAsyncLifetime
         Assert.Equal(first, second);
     }
 
+    /// <summary>An antivirus or a backup can hold a file for a moment, right while the bridge starts.</summary>
+    [Fact]
+    public async Task A_chat_that_cannot_be_read_at_the_start_is_not_forgotten()
+    {
+        using var folder = new TempFolder();
+        string id;
+        using (var lab = new ChatLab(folder.Path))
+        {
+            await lab.LookAsync();
+            var file = lab.Chat();
+            id = file.Id;
+            file.Human("Ciao");
+            file.After(60).Claude("Quale preferisci?");
+            await lab.AfterAsync(100);
+            Assert.True(lab.Catalog.Find(id)!.Unread);
+        }
+        using (var lab = new ChatLab(folder.Path))
+        {
+            var bus = lab.Get<EventBus>();
+            var start = bus.Join(new EventListener(), null).Seq;
+            lab.Time.Advance(TimeSpan.FromSeconds(200));
+            using (new FileStream(lab.Chat(id: id).Path, FileMode.Open, FileAccess.Read, FileShare.None)) await lab.LookAsync();
+            Assert.Null(lab.Catalog.Find(id));
+            await lab.AfterAsync(5);
+            Assert.True(lab.Catalog.Find(id)!.Unread);
+            var told = bus.Join(new EventListener(), start).Missed.Select(m => JsonDocument.Parse(m).RootElement.GetProperty("type").GetString());
+            Assert.DoesNotContain(told, type => type!.StartsWith("notification", StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>Claude Code begins a copy of a chat with the same lines, the same ids included.</summary>
+    [Fact]
+    public async Task A_copy_made_on_the_pc_does_not_tell_the_old_answer_again()
+    {
+        var (file, session) = Working();
+        Finish(file, session, "Quale preferisci?");
+        await _lab.AfterAsync(5);
+        Assert.Single(await ListAsync());
+
+        var copy = _lab.Chat();
+        copy.Raw(file.ReadAll());
+        _lab.Open(copy, "idle");
+        await _lab.AfterAsync(5);
+        await _lab.AfterAsync(5);
+        Assert.Single(await ListAsync());
+
+        copy.Now = _lab.Time.GetUtcNow();
+        copy.Human("La seconda");
+        copy.After(60).Claude("Fatto. Ti piace?");
+        await _lab.AfterAsync(70);
+        Assert.Equal(copy.Id, (await ListAsync())[0].GetProperty("chat").GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task A_settings_file_busy_for_a_moment_does_not_lose_a_notification()
+    {
+        var (file, session) = Working();
+        Assert.Empty(await ListAsync());
+        Finish(file, session, "Quale preferisci?");
+        _lab.Time.Advance(TimeSpan.FromSeconds(5));
+        using (new FileStream(_lab.App.Options.ConfigPath, FileMode.Open, FileAccess.Read, FileShare.None))
+            await Assert.ThrowsAnyAsync<IOException>(_lab.LookAsync);
+        await _lab.LookAsync();
+        Assert.Single(await ListAsync());
+    }
+
     [Fact]
     public async Task Old_news_is_not_news()
     {

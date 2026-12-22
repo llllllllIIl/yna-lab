@@ -40,8 +40,9 @@ internal sealed class ChatMonitor(
             live.Refresh();
             await index.RefreshAsync(ct: ct);
             deliveries.Look();
+            if (!index.IsComplete) return; // the folder of the chats could not be listed: nothing says that they are gone
             var chats = catalog.Snapshots();
-            rules.Check(chats);
+            rules.Check(chats, index.Unreadable);
             TellChanges(chats);
         }
         finally
