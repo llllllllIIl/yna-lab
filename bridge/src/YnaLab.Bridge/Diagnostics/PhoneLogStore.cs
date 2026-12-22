@@ -23,7 +23,11 @@ public sealed class PhoneLogStore(BridgeOptions options, TimeProvider time)
 
             // The names begin with the date: their order is the order of arrival.
             var files = Directory.GetFiles(_folder, "*.jsonl").Order(StringComparer.Ordinal).ToList();
-            foreach (var old in files.SkipLast(FilesKept)) File.Delete(old);
+            foreach (var old in files.SkipLast(FilesKept))
+            {
+                try { File.Delete(old); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* open somewhere: next time */ }
+            }
         }
     }
 }

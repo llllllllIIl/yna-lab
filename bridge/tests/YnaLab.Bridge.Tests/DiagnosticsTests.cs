@@ -79,6 +79,25 @@ public class PhoneLogTests
     }
 
     [Fact]
+    public async Task An_old_log_open_in_another_program_does_not_refuse_the_new_one()
+    {
+        using var app = Create();
+        var client = app.CreateAuthorizedClient();
+        for (var i = 0; i < 20; i++)
+        {
+            await client.PostAsync("/diagnostics/phone", new StringContent($"{i}"));
+            _time.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        using (File.OpenRead(Files(app)[0]))
+            Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsync("/diagnostics/phone", new StringContent("20"))).StatusCode);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        await client.PostAsync("/diagnostics/phone", new StringContent("21"));
+        Assert.Equal(Enumerable.Range(2, 20).Select(i => $"{i}"), Files(app).Select(File.ReadAllText));
+    }
+
+    [Fact]
     public async Task Two_megabytes_pass_and_one_byte_more_does_not()
     {
         using var app = Create();
