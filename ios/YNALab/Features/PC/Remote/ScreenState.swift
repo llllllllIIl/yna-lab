@@ -25,7 +25,8 @@ struct ScreenState: View {
                     card(Words(title: words.title, key: words.key, action: words.action))
                     Text(words.title).type(.key).foregroundStyle(Theme.text)
                 }
-                .padding(10)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
                 .frame(maxWidth: 420)
             } else if remote.phase == .elevated {
                 Text("Questa finestra è aperta come amministratore: Windows non accetta comandi dal telefono.")

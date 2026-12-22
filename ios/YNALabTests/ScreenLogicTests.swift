@@ -88,7 +88,7 @@ final class ScreenLogicTests: XCTestCase {
         func edit(_ old: String, _ new: String) -> String { let e = TypingDiff.edit(from: old, to: new); return "\(e.erase)|\(e.text)" }
         XCTAssertEqual(edit("", "ciao"), "0|ciao")
         XCTAssertEqual(edit("perche", "perché "), "1|é ")
-        XCTAssertEqual(edit("apri il fail", "apri il file adesso"), "2|le adesso")
+        XCTAssertEqual(edit("apri il fail", "apri il file adesso"), "3|ile adesso")
         XCTAssertEqual(edit("ciao", ""), "4|")
         XCTAssertEqual(edit("ciao", "ciao"), "0|")
     }

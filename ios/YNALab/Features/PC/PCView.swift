@@ -5,6 +5,7 @@ struct PCView: View {
     @Environment(PCModel.self) private var pc
     @Environment(Connection.self) private var connection
     @Environment(Router.self) private var router
+    @Environment(MusicModel.self) private var music
     @Environment(\.isInFront) private var isInFront
     @State private var front = 0
     @State private var sheet: Sheet?
@@ -123,10 +124,11 @@ struct PCView: View {
         case "sleep-sheet": sheet = .sleep
         case "load-sheet":
             Task {
-                try? await Task.sleep(for: .seconds(9))
+                try? await Task.sleep(for: .seconds(5))
                 sheet = .load(.cpu)
             }
         case "second-monitor": front = 1
+        case "listening": music.listen(true)
         default: break
         }
     }

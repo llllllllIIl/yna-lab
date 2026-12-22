@@ -5,6 +5,8 @@ import SwiftUI
 struct PCPicture: View {
     let screen: Int
     var isLive = false
+    /// The outline of a monitor while there is no picture.
+    var hasPlaceholder = true
     @Environment(PCModel.self) private var pc
     @Environment(Connection.self) private var connection
     @Environment(\.isInFront) private var isInFront
@@ -23,7 +25,7 @@ struct PCPicture: View {
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFit().opacity(brightness)
-                } else {
+                } else if hasPlaceholder {
                     Icon(.pc, size: 34).foregroundStyle(Theme.tick)
                 }
             }

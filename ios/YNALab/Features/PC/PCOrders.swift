@@ -96,10 +96,10 @@ struct ShutdownPanel: View {
     var body: some View {
         HStack(spacing: 14) {
             Icon(.power, size: 22).foregroundStyle(Theme.light)
-            TimelineView(.periodic(from: .now, by: 5)) { time in
+            TimelineView(.periodic(from: .now, by: 5)) { _ in
                 VStack(alignment: .leading, spacing: 0) {
                     Text("Il PC si spegne alle \(PCModel.clock(date))").type(.key).foregroundStyle(Theme.text)
-                    Text(PCModel.wait(until: date, from: time.date)).type(.note).foregroundStyle(Theme.text2)
+                    Text(PCModel.wait(until: date, from: Now.date)).type(.note).foregroundStyle(Theme.text2)
                         .contentTransition(.numericText())
                 }
                 .accessibilityElement(children: .combine)

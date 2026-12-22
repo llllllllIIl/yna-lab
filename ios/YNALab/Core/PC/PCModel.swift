@@ -87,7 +87,7 @@ final class PCModel {
         if minutes == 0 {
             banners.show("Il PC si spegne", glyph: .power)
         } else {
-            plan(Date().addingTimeInterval(TimeInterval(minutes * 60)))
+            plan(Now.date.addingTimeInterval(TimeInterval(minutes * 60)))
         }
         return true
     }
@@ -117,7 +117,7 @@ final class PCModel {
     // MARK: Shutdown
 
     private func take(_ status: PCStatus) {
-        let date = status.shutdownDate.flatMap { $0 > Date() ? $0 : nil }
+        let date = status.shutdownDate.flatMap { $0 > Now.date ? $0 : nil }
         // The PC writes the same moment a few milliseconds apart.
         if let date, let shutdownAt, abs(date.timeIntervalSince(shutdownAt)) < 5 { return }
         plan(date)
@@ -130,22 +130,22 @@ final class PCModel {
         warning?.cancel()
         guard let date else { return }
         warning = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow - 120)))
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSince(Now.date) - 120)))
             guard !Task.isCancelled else { return }
             self?.warn(date)
-            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)))
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSince(Now.date))))
             guard !Task.isCancelled else { return }
             self?.shutdownAt = nil
         }
     }
 
     private func warn(_ date: Date) {
-        guard warnedFor != date, date > Date() else { return }
+        guard warnedFor != date, date > Now.date else { return }
         warnedFor = date
         // The page of the PC says it by itself.
         guard followers == 0 else { return }
         Haptics.warning()
-        banners.show(Banners.Banner(title: "Il PC si spegne alle \(Self.clock(date))", detail: Self.wait(until: date, from: Date()), glyph: .power,
+        banners.show(Banners.Banner(title: "Il PC si spegne alle \(Self.clock(date))", detail: Self.wait(until: date, from: Now.date), glyph: .power,
                                     key: "Annulla", isLive: true) { [weak self] in
             Task { await self?.cancelShutdown() }
         })

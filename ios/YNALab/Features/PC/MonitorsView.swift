@@ -15,7 +15,8 @@ struct MonitorsView: View {
         let all = pc.screens.map(\.index)
         let front = all.contains(front) || all.isEmpty ? front : all[0]
         let behind = all.isEmpty ? nil : all.count > 1 ? all[((all.firstIndex(of: front) ?? 0) + 1) % all.count] : nil
-        let main = CGSize(width: behind == nil ? width : (width * 0.9125).rounded(), height: ((behind == nil ? width : width * 0.9125) / 1.75).rounded())
+        let mainWidth = behind == nil ? width : (width * 0.9125).rounded()
+        let main = CGSize(width: mainWidth, height: mainWidth * 9 / 16)
         let shown = [front] + (behind.map { [$0] } ?? [])
 
         ZStack(alignment: .topLeading) {
@@ -24,7 +25,7 @@ struct MonitorsView: View {
                 .position(x: main.width / 2, y: main.height * 0.78)
             ForEach(shown.sorted(), id: \.self) { screen in
                 let isFront = screen == front
-                Monitor(screen: screen, isFront: isFront, size: isFront ? main : CGSize(width: main.width * 0.67, height: main.width * 0.67 / 1.77))
+                Monitor(screen: screen, isFront: isFront, size: isFront ? main : CGSize(width: main.width * 0.67, height: main.height * 0.67))
                     .rotation3DEffect(.degrees(isFront || reduceMotion ? 0 : -34), axis: (x: 0, y: 1, z: 0), perspective: 0.7)
                     .position(x: isFront ? main.width / 2 : main.width + (reduceMotion ? -28 : 0), y: main.height / 2)
                     .zIndex(isFront ? 1 : 0)
@@ -53,16 +54,19 @@ private struct Monitor: View {
     let size: CGSize
     @Environment(Connection.self) private var connection
 
+    private var isLost: Bool {
+        if case .offline = connection.state { return true }
+        return false
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: isFront ? 14 : 9, style: .continuous)
-        // The frame is a little higher than 16:9: the picture fills it.
-        PCPicture(screen: screen, isLive: isFront)
-            .frame(width: max(size.width, size.height * 16 / 9) + 1)
+        PCPicture(screen: screen, isLive: isFront, hasPlaceholder: !(isFront && isLost))
             .frame(width: size.width, height: size.height)
             .clipShape(shape)
             .colorMultiply(Color(white: isFront ? 1 : 0.72))
             .overlay {
-                if isFront, !connection.isOnline, connection.state != .reconnecting { LastSeen() }
+                if isFront, isLost { LastSeen() }
             }
             .overlay { if !isFront { shape.strokeBorder(Theme.keyEdge.opacity(connection.isOnline ? 1 : 0.5), lineWidth: 1) } }
             .overlay { if isFront { MonitorTube(isOn: connection.isOnline || connection.state == .reconnecting).transition(.opacity) } }
