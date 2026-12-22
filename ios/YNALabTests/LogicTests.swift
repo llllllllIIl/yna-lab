@@ -166,8 +166,30 @@ final class VoiceConsentTests: XCTestCase {
         XCTAssertEqual(VoiceConsent.parse("Sì"), true)
         XCTAssertEqual(VoiceConsent.parse("si vai pure"), true)
         XCTAssertEqual(VoiceConsent.parse("ok procedi"), true)
+        XCTAssertEqual(VoiceConsent.parse("Sì, procedi."), true)
+        XCTAssertEqual(VoiceConsent.parse("Conferma"), true)
+        XCTAssertEqual(VoiceConsent.parse("Sì, sicuro, grazie"), true)
         XCTAssertEqual(VoiceConsent.parse("No"), false)
         XCTAssertEqual(VoiceConsent.parse("aspetta un attimo"), false)
+        XCTAssertEqual(VoiceConsent.parse("No, lascia stare"), false)
+    }
+
+    func testQuestionsAreNotAnswers() {
+        XCTAssertNil(VoiceConsent.parse("Sei sicuro?"))
+        XCTAssertNil(VoiceConsent.parse("Cosa si apre?"))
+        XCTAssertNil(VoiceConsent.parse("Sicuro?"))
+        XCTAssertNil(VoiceConsent.parse("Ok?"))
+        XCTAssertNil(VoiceConsent.parse("Perché no?"))
+        // Speech recognition may miss the question mark.
+        XCTAssertNil(VoiceConsent.parse("sei sicuro"))
+        XCTAssertNil(VoiceConsent.parse("cosa si apre"))
+        XCTAssertNil(VoiceConsent.parse("sicuro"))
+    }
+
+    func testYesInsideASentenceIsNil() {
+        XCTAssertNil(VoiceConsent.parse("si apre anche la posta"))
+        XCTAssertNil(VoiceConsent.parse("ok ma prima dimmi cosa fai"))
+        XCTAssertNil(VoiceConsent.parse("vai a vedere il meteo"))
     }
 
     func testAmbiguousIsNil() {
@@ -260,6 +282,18 @@ final class CallControllerTests: XCTestCase {
         XCTAssertTrue(chat.responses.isEmpty)
         call.heard("mah")
         XCTAssertEqual(chat.responses.first?.1, false)
+    }
+
+    func testQuestionDoesNotGrantPermission() {
+        let chat = FakeChat()
+        let call = CallController(mode: "call-pc", chat: chat, speaker: FakeSpeaker(), listener: FakeListener())
+        call.start(greeting: "Ciao")
+        call.heard("clicca")
+        call.handle(.permission(id: "p", tool: "t", summary: "Clic"))
+        call.heard("Sei sicuro?")
+        XCTAssertTrue(chat.responses.isEmpty)
+        call.heard("Sì, procedi")
+        XCTAssertEqual(chat.responses.first?.1, true)
     }
 }
 
