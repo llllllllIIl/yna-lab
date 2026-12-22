@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "2.0.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: ""
@@ -27,22 +27,32 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Only the PC screen turns; the app delegate keeps everything else upright.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIUserInterfaceStyle: Dark
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.ynalab.app.refresh]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ynalab.app
+            CFBundleURLSchemes: [ynalab]
+        CADisableMinimumFrameDurationOnPhone: true
+        # The PC is reached by address, without a certificate, also through Tailscale.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-          NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: YNA Lab si collega al programma sul tuo PC nella rete di casa.
         NSMicrophoneUsageDescription: Il microfono serve per parlare con Claude durante la chiamata.
         NSSpeechRecognitionUsageDescription: Il riconoscimento vocale trasforma quello che dici in testo per Claude.
+        NSCameraUsageDescription: La fotocamera serve per inquadrare il codice sul PC e per far vedere qualcosa a Claude durante la chiamata.
         NSAlarmKitUsageDescription: Le sveglie di YNA Lab suonano come una chiamata in arrivo.
+        NSCalendarsFullAccessUsageDescription: YNA Lab mostra nell'agenda anche gli impegni del calendario dell'iPhone, senza modificarli.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         NSPhotoLibraryUsageDescription: YNA Lab ti mostra foto e video per riordinarli e usa la foto che scegli come volto di Claude.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ynalab.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_OBJC_BRIDGING_HEADER: YNALab/YNALab-Bridging-Header.h
     dependencies:
       - target: YNALabScreen
         embed: true
@@ -76,11 +86,23 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.ynalab.app.tests
         BUNDLE_LOADER: $(TEST_HOST)
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/YNALab.app/YNALab
+  YNALabUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: YNALabUITests
+    dependencies:
+      - target: YNALab
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ynalab.app.uitests
+        TEST_TARGET_NAME: YNALab
 schemes:
   YNALab:
     build:
       targets:
         YNALab: all
         YNALabTests: [test]
+        YNALabUITests: [test]
     test:
-      targets: [YNALabTests]
+      targets: [YNALabTests, YNALabUITests]

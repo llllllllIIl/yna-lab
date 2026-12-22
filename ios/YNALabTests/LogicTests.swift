@@ -1,50 +1,6 @@
 import XCTest
 @testable import YNALab
 
-final class ThemeTests: XCTestCase {
-    func testNeonBlue() {
-        let ui = UIColor(Theme.neon)
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
-        XCTAssertEqual(r, 0x22 / 255.0, accuracy: 0.01)
-        XCTAssertEqual(g, 0xB8 / 255.0, accuracy: 0.01)
-        XCTAssertEqual(b, 1, accuracy: 0.01)
-    }
-}
-
-final class SwipeDeckTests: XCTestCase {
-    func testSwipeUndoAndTrash() {
-        var deck = SwipeDeck(ids: ["a", "b", "c", "d"], alreadyKept: ["b"])
-        XCTAssertEqual(deck.current, "a")
-        XCTAssertEqual(deck.remaining, 3)
-
-        deck.swipe(.delete)
-        XCTAssertEqual(deck.current, "c")
-        XCTAssertEqual(deck.trash, ["a"])
-        deck.swipe(.keep)
-        XCTAssertTrue(deck.kept.contains("c"))
-
-        deck.undo()
-        XCTAssertEqual(deck.current, "c")
-        XCTAssertFalse(deck.kept.contains("c"))
-        deck.undo()
-        XCTAssertEqual(deck.current, "a")
-        XCTAssertTrue(deck.trash.isEmpty)
-        XCTAssertFalse(deck.canUndo)
-    }
-
-    func testEndOfDeck() {
-        var deck = SwipeDeck(ids: ["a"])
-        deck.swipe(.delete)
-        XCTAssertNil(deck.current)
-        XCTAssertEqual(deck.remaining, 0)
-        deck.swipe(.keep) // no-op
-        XCTAssertEqual(deck.trash, ["a"])
-        deck.clearTrash()
-        XCTAssertTrue(deck.trash.isEmpty)
-    }
-}
-
 final class AvatarGeometryTests: XCTestCase {
     func testMouthInsideSquareCrop() {
         // 1000×1500 portrait, face box in the middle (Vision: normalized, origin bottom-left).
@@ -120,30 +76,6 @@ final class AlarmMathTests: XCTestCase {
     }
 }
 
-final class PlayerStateTests: XCTestCase {
-    func testResumesAfterInterruptionWhenAllowed() {
-        var s = PlayerState()
-        XCTAssertEqual(s.handle(.userPlay), .start)
-        XCTAssertEqual(s.handle(.interruptionBegan), PlayerState.Action.none)
-        XCTAssertEqual(s.handle(.interruptionEnded(shouldResume: true)), .restart)
-        XCTAssertEqual(s.mode, .playing)
-    }
-
-    func testStaysStoppedAfterUserStop() {
-        var s = PlayerState()
-        _ = s.handle(.userPlay)
-        XCTAssertEqual(s.handle(.userStop), .stop)
-        XCTAssertEqual(s.handle(.interruptionEnded(shouldResume: true)), PlayerState.Action.none)
-        XCTAssertEqual(s.handle(.streamFailed), PlayerState.Action.none)
-    }
-
-    func testRestartsAfterStreamFailure() {
-        var s = PlayerState()
-        _ = s.handle(.userPlay)
-        XCTAssertEqual(s.handle(.streamFailed), .restart)
-    }
-}
-
 final class TouchMapperTests: XCTestCase {
     func testLetterboxedPicture() {
         // 1920×1080 picture in a 400×400 view: 400×225 band in the middle (y 87.5…312.5).
@@ -178,91 +110,6 @@ final class VoiceConsentTests: XCTestCase {
     }
 }
 
-final class ChatEventTests: XCTestCase {
-    func testDecodesBridgeMessages() {
-        XCTAssertEqual(ChatEvent.decode(#"{"type":"started","sessionId":"s1"}"#), .started(sessionId: "s1"))
-        XCTAssertEqual(ChatEvent.decode(#"{"type":"permission_request","id":"p","toolName":"mcp__ynalab__click","summary":"Clic sinistro a 1,2 sullo schermo 0"}"#),
-                       .permission(id: "p", tool: "mcp__ynalab__click", summary: "Clic sinistro a 1,2 sullo schermo 0"))
-        XCTAssertEqual(ChatEvent.decode(#"{"type":"done","sessionId":"s1","isError":false}"#), .done(sessionId: "s1", isError: false))
-        XCTAssertNil(ChatEvent.decode("boh"))
-    }
-}
-
-final class BridgeModelTests: XCTestCase {
-    func testDecodesApiExamples() throws {
-        let status = try JSONDecoder().decode(PCStatus.self, from: Data(#"{"hostname":"PC","cpu":25.5,"ram":82,"gpu":null,"streaming":false,"shutdownAt":null}"#.utf8))
-        XCTAssertNil(status.gpu)
-        let media = try JSONDecoder().decode(MediaState.self, from: Data(#"{"title":"Midnight Drive","artist":"Night Owls","album":"","durationMs":225000,"positionMs":134000,"isPlaying":true,"shuffle":false,"repeat":"off","sourceApp":"Spotify.exe","hasArtwork":true,"isAd":false}"#.utf8))
-        XCTAssertEqual(media.positionMs, 134000)
-        let screens = try JSONDecoder().decode([ScreenInfo].self, from: Data(#"[{"index":0,"name":"Schermo principale","x":0,"y":0,"width":1920,"height":1080,"primary":true}]"#.utf8))
-        XCTAssertEqual(screens.first?.width, 1920)
-    }
-
-    func testWebSocketUrlCarriesToken() {
-        let c = BridgeClient(host: "192.168.1.20", token: "abc")
-        XCTAssertEqual(c.webSocketURL("/ws/screen", query: [URLQueryItem(name: "screen", value: "1")]).absoluteString,
-                       "ws://192.168.1.20:8765/ws/screen?screen=1&token=abc")
-    }
-}
-
-/// Fakes for the call flow.
-final class FakeChat: CallChat {
-    var onEvent: ((ChatEvent) -> Void)?
-    var sent: [String] = []
-    var responses: [(String, Bool)] = []
-    func connect() {}
-    func send(text: String, mode: String, screen: Int, sessionId: String?, agenda: [[String: Any]]) { sent.append(text) }
-    func respond(permissionId: String, allow: Bool) { responses.append((permissionId, allow)) }
-    func stop() {}
-    func disconnect() {}
-}
-
-final class FakeSpeaker: CallSpeaker {
-    var said: [String] = []
-    func speak(_ text: String, completion: @escaping () -> Void) { said.append(text); completion() }
-    func stopSpeaking() {}
-}
-
-final class FakeListener: CallListener {
-    var starts = 0
-    func start(onUtterance: @escaping (String) -> Void) { starts += 1 }
-    func stop() {}
-}
-
-@MainActor
-final class CallControllerTests: XCTestCase {
-    func testAskPermissionByVoice() {
-        let chat = FakeChat(), speaker = FakeSpeaker(), listener = FakeListener()
-        let call = CallController(mode: "call-pc", chat: chat, speaker: speaker, listener: listener)
-        call.start(greeting: "Ciao")
-        XCTAssertEqual(call.phase, .listening)
-
-        call.heard("apri il blocco note")
-        XCTAssertEqual(chat.sent, ["apri il blocco note"])
-        XCTAssertEqual(call.phase, .thinking)
-
-        call.handle(.text("Lo apro."))
-        call.handle(.permission(id: "p1", tool: "mcp__ynalab__key", summary: "Premere win+r"))
-        XCTAssertEqual(speaker.said.suffix(2), ["Lo apro.", "Posso premere dei tasti sul PC?"])
-
-        call.heard("sì")
-        XCTAssertEqual(chat.responses.first?.0, "p1")
-        XCTAssertEqual(chat.responses.first?.1, true)
-    }
-
-    func testAmbiguousTwiceMeansNo() {
-        let chat = FakeChat()
-        let call = CallController(mode: "call-pc", chat: chat, speaker: FakeSpeaker(), listener: FakeListener())
-        call.start(greeting: "Ciao")
-        call.heard("clicca")
-        call.handle(.permission(id: "p", tool: "t", summary: "Clic"))
-        call.heard("boh")
-        XCTAssertTrue(chat.responses.isEmpty)
-        call.heard("mah")
-        XCTAssertEqual(chat.responses.first?.1, false)
-    }
-}
-
 final class TrackpadMathTests: XCTestCase {
     func testSlowMoveFollowsTheFinger() {
         let d = TrackpadMath.cursorDelta(fingerDelta: CGSize(width: 2, height: 0), pixelsPerPoint: 3, rotated: false, sensitivity: 1)
@@ -286,7 +133,7 @@ final class TrackpadMathTests: XCTestCase {
 
 final class SpeechTextTests: XCTestCase {
     func testDropsCodePathsAndLinks() {
-        let raw = "Fatto! Ho eseguito `Get-Process | Stop-Process -Name chrome` e salvato in C:\\Users\\Luca\\note.txt. Dettagli su https://example.com/x\n```powershell\nGet-Process\n```\n**Tutto ok.**"
+        let raw = "Fatto! Ho eseguito `Get-Process | Stop-Process -Name chrome` e salvato in C:\\Users\\mario\\note.txt. Dettagli su https://example.com/x\n```powershell\nGet-Process\n```\n**Tutto ok.**"
         XCTAssertEqual(SpeechText.clean(raw), "Fatto! Ho eseguito e salvato in Dettagli su Tutto ok.")
     }
 

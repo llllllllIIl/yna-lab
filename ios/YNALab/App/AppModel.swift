@@ -1,88 +1,76 @@
 import Foundation
 import Observation
-import UIKit
+import SwiftData
 
-/// App-wide state: where the PC is, whether it answers, and which full-screen moment is showing.
+/// Everything that lives as long as the app, in one place.
 @MainActor
 @Observable
 final class AppModel {
-    enum Overlay: Equatable {
-        case incomingAlarmCall(caller: String)
-        case morningCall(caller: String)
-        case claudeCall(CallKind)
+    static let shared = AppModel()
+
+    let store: ModelContainer
+    let router: Router
+    let banners: Banners
+    let connection: Connection
+    let events: EventStream
+    let sound: AudioSessionOwner
+    let avatar: AvatarStore
+    let inbox: ClaudeInbox
+    let music: MusicModel
+    let agenda: AgendaStore
+    let alarms: AlarmService
+    let call: CallCenter
+
+    /// A pairing link opened from the camera, waiting for the user's confirmation.
+    var pairingLink: PairingLink?
+
+    private init() {
+        store = Storage.open()
+        router = Router()
+        banners = Banners()
+        connection = Connection()
+        events = EventStream(connection: connection)
+        sound = AudioSessionOwner()
+        avatar = AvatarStore()
+        inbox = ClaudeInbox(connection: connection, events: events, router: router)
+        music = MusicModel(connection: connection, events: events, sound: sound)
+        agenda = AgendaStore(store: store)
+        alarms = AlarmService(store: store, router: router)
+        call = CallCenter()
+        call.app = self
+        router.startCall = { [weak self] in self?.call.start($0) }
     }
 
-    var host: String {
-        didSet { UserDefaults.standard.set(host, forKey: "bridgeHost") }
-    }
-    private(set) var token: String?
-    var online = false
-    var latencyMs: Int?
-    var pcName: String?
-    var needsPairing: Bool { token == nil || host.isEmpty }
-    var overlay: Overlay?
+    /// Something goes on with the app in the background: the PC's sound or a call.
+    var isBusyInBackground: Bool { music.isListening || call.isActive }
 
-    @ObservationIgnored private var pollTask: Task<Void, Never>?
-
-    init() {
-        host = UserDefaults.standard.string(forKey: "bridgeHost") ?? ""
-        token = Keychain.read("token")
+    func start() {
+        connection.start()
+        alarms.start()
+        #if targetEnvironment(simulator)
+        if LaunchOptions.demo { DemoData.fill(store) }
+        #endif
+        if let route = LaunchOptions.open.flatMap(Route.init(path:)) { router.open(route) }
     }
 
-    var client: BridgeClient { BridgeClient(host: host, token: token) }
-
-    func paired(token: String) {
-        self.token = token
-        Keychain.write(token, "token")
-        startPolling()
+    func becameActive() {
+        connection.becameActive()
+        events.run(true)
+        alarms.becameActive()
     }
 
-    func forgetPairing() {
-        token = nil
-        Keychain.write(nil, "token")
-        online = false
+    func wentToBackground() {
+        connection.wentToBackground(keepAlive: isBusyInBackground)
+        events.run(isBusyInBackground)
+        inbox.scheduleRefresh()
     }
 
-    /// Any request can report a revoked token: go back to pairing.
-    func report(_ error: Error) {
-        if let e = error as? BridgeError {
-            if e == .unauthorized { forgetPairing() }
-            if e == .offline { online = false }
+    func open(_ url: URL) {
+        if let link = PairingLink(url) {
+            pairingLink = link
+            router.cover = .pairing
+        } else if url.scheme == "ynalab", let route = Route(path: "\(url.host() ?? "")\(url.path())") {
+            router.open(route)
         }
     }
-
-    func startPolling() {
-        pollTask?.cancel()
-        pollTask = Task { [weak self] in
-            while !Task.isCancelled {
-                await self?.checkHealth()
-                try? await Task.sleep(for: .seconds(5))
-            }
-        }
-    }
-
-    func checkHealth() async {
-        guard !host.isEmpty else { online = false; return }
-        let started = Date()
-        do {
-            let info = try await client.health()
-            latencyMs = Int(Date().timeIntervalSince(started) * 1000)
-            pcName = info.hostname
-            online = true
-        } catch {
-            online = false
-            latencyMs = nil
-        }
-    }
-
-    /// Set by the alarm's "Rispondi" button (AnswerCallIntent) while the app may not be running.
-    func consumePendingAnsweredAlarm() {
-        let defaults = UserDefaults.standard
-        if let caller = defaults.string(forKey: "pendingAnsweredAlarm") {
-            defaults.removeObject(forKey: "pendingAnsweredAlarm")
-            overlay = .morningCall(caller: caller)
-        }
-    }
-
-    static var deviceName: String { UIDevice.current.name }
 }

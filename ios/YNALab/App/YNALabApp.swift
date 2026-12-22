@@ -1,29 +1,38 @@
-import SwiftData
 import SwiftUI
 
 @main
 struct YNALabApp: App {
-    @State private var model = AppModel()
-    @State private var player = StreamPlayer()
-    @State private var avatar = AvatarStore()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var app = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(model)
-                .environment(player)
-                .environment(avatar)
+                .environment(app)
+                .environment(app.router)
+                .environment(app.banners)
+                .environment(app.connection)
+                .environment(app.events)
+                .environment(app.avatar)
+                .environment(app.inbox)
+                .environment(app.music)
+                .environment(app.agenda)
+                .environment(app.alarms)
+                .environment(app.call)
                 .preferredColorScheme(.dark)
-                .tint(Theme.primary)
-                .onAppear {
-                    model.startPolling()
-                    model.consumePendingAnsweredAlarm()
-                }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { model.consumePendingAnsweredAlarm() }
+                .tint(Theme.light)
+                .onOpenURL { app.open($0) }
+                .task { app.start() }
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    switch phase {
+                    case .active: app.becameActive()
+                    case .background: app.wentToBackground()
+                    default: break
+                    }
                 }
         }
-        .modelContainer(for: [AgendaItem.self, AlarmEntry.self])
+        .modelContainer(app.store)
+        .backgroundTask(.appRefresh("com.ynalab.app.refresh")) { await AppModel.shared.inbox.refreshInBackground() }
     }
 }

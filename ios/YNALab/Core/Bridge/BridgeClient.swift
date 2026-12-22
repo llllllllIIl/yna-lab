@@ -1,132 +1,179 @@
 import Foundation
 
-/// HTTP client for the PC bridge (docs/api.md). Errors: .offline when the PC can't be reached,
-/// .unauthorized when the token is no longer valid (pair again), .server(code) otherwise.
+/// Requests to the PC (docs/api.md). Throws BridgeError, or CancellationError when the caller went away:
+/// a cancelled request says nothing about the PC.
 struct BridgeClient: Sendable {
-    static let port = 8765
-
-    let host: String
+    let address: HostAddress
     let token: String?
-    var session: URLSession = .shared
 
-    var baseURL: URL {
-        let h = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host
-        return URL(string: "http://\(h):\(Self.port)")!
+    /// How long the user can be kept waiting.
+    enum Patience: TimeInterval, Sendable {
+        case probe = 2.5, command = 5, list = 12
     }
 
-    func url(_ path: String, query: [URLQueryItem] = [], withToken: Bool = false) -> URL {
-        var c = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
-        var items = query
-        if withToken, let token { items.append(URLQueryItem(name: "token", value: token)) }
-        c.queryItems = items.isEmpty ? nil : items
-        return c.url!
+    private static let session: URLSession = {
+        let c = URLSessionConfiguration.ephemeral
+        c.waitsForConnectivity = false
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        c.httpMaximumConnectionsPerHost = 8
+        return URLSession(configuration: c)
+    }()
+
+    // MARK: PC
+
+    /// Without the token: whoever answers at this address may not be the user's PC.
+    func health() async throws -> HealthInfo { try await get("/health", patience: .probe, authorized: false) }
+
+    func pair(code: String, deviceName: String) async throws -> PairingAnswer {
+        try decode(await send("POST", "/pair", body: ["code": code, "deviceName": deviceName], authorized: false))
     }
 
-    func webSocketURL(_ path: String, query: [URLQueryItem] = []) -> URL {
-        var c = URLComponents(url: url(path, query: query, withToken: true), resolvingAgainstBaseURL: false)!
-        c.scheme = "ws"
-        return c.url!
-    }
-
-    var streamURL: URL { url("/audio/stream.mp3", withToken: true) }
-    var artworkURL: URL { url("/media/artwork", withToken: true) }
-
-    // MARK: Requests
-
-    func health() async throws -> HealthInfo { try await get("/health") }
-
-    /// Returns the new token. Wrong code → .badCode with the bridge's Italian message.
-    func pair(code: String, deviceName: String) async throws -> String {
-        struct Body: Encodable { let code: String; let deviceName: String }
-        struct Answer: Decodable { let token: String?; let error: String? }
-        let (data, response) = try await raw("POST", "/pair", body: Body(code: code, deviceName: deviceName), authorize: false)
-        let answer = try? JSONDecoder().decode(Answer.self, from: data)
-        if let token = answer?.token, (200..<300).contains(response.statusCode) { return token }
-        throw BridgeError.badCode(answer?.error ?? "codice errato")
-    }
+    func network() async throws -> NetworkInfo { try await get("/network") }
 
     func status() async throws -> PCStatus { try await get("/status") }
 
     func action(_ action: PCAction) async throws {
         if case .shutdown(let minutes) = action {
-            struct Body: Encodable { let delayMinutes: Int }
-            _ = try await send("POST", action.path, body: Body(delayMinutes: minutes))
+            try await post(action.path, ["delayMinutes": minutes])
         } else {
-            _ = try await send("POST", action.path, body: Optional<String>.none)
+            try await post(action.path)
         }
-    }
-
-    /// nil when nothing is playing on the PC.
-    func media() async throws -> MediaState? {
-        let (data, response) = try await raw("GET", "/media", body: Optional<String>.none)
-        try check(response)
-        if response.statusCode == 204 || data.isEmpty { return nil }
-        return try JSONDecoder().decode(MediaState.self, from: data)
-    }
-
-    func mediaCommand(_ command: MediaCommand) async throws {
-        _ = try await send("POST", "/media/\(command.rawValue)", body: Optional<String>.none)
-    }
-
-    func volume() async throws -> Int { (try await get("/volume") as VolumeInfo).percent }
-
-    func setVolume(_ percent: Int) async throws {
-        _ = try await send("POST", "/volume", body: VolumeInfo(percent: max(0, min(100, percent))))
-    }
-
-    func settings() async throws -> BridgeSettings { try await get("/settings") }
-
-    func setAdMute(_ on: Bool) async throws {
-        _ = try await send("POST", "/settings", body: BridgeSettings(adMute: on))
-    }
-
-    func eq() async throws -> EqInfo { try await get("/audio/eq") }
-
-    func setEq(gains: [Float], preset: String) async throws {
-        _ = try await send("POST", "/audio/eq", body: EqInfo(gainsDb: gains, preset: preset, bands: nil, presets: nil))
     }
 
     func screens() async throws -> [ScreenInfo] { try await get("/screens") }
 
-    func sessions() async throws -> [SessionSummary] { try await get("/sessions") }
+    func sendDiagnostics(_ log: Data) async throws {
+        _ = try await raw("POST", "/diagnostics/phone", body: log, contentType: "application/x-ndjson", patience: .list)
+    }
+
+    // MARK: Music
+
+    /// nil when nothing is playing on the PC.
+    func media() async throws -> MediaState? {
+        let data = try await send("GET", "/media")
+        return data.isEmpty ? nil : try decode(data)
+    }
+
+    func artwork(id: String) async throws -> Data {
+        try await raw("GET", "/media/artwork", [URLQueryItem(name: "id", value: id)], patience: .list)
+    }
+
+    func media(_ command: MediaCommand) async throws { try await post("/media/\(command.rawValue)") }
+    func seek(toMs position: Int64) async throws { try await post("/media/seek", ["positionMs": position]) }
+    func openMusicSearch(_ query: String) async throws { try await post("/media/open", ["query": query]) }
+    func volume() async throws -> Int { (try await get("/volume") as VolumeInfo).percent }
+    func setVolume(_ percent: Int) async throws { try await post("/volume", VolumeInfo(percent: min(100, max(0, percent)))) }
+    func settings() async throws -> BridgeSettings { try await get("/settings") }
+    func setAdMute(_ on: Bool) async throws { try await post("/settings", BridgeSettings(adMute: on)) }
+    func eq() async throws -> EqInfo { try await get("/audio/eq") }
+
+    // MARK: Chats
+
+    func chats(query: String? = nil, before: Date? = nil, limit: Int = 40) async throws -> [PCChat] {
+        var items = [URLQueryItem(name: "limit", value: String(limit))]
+        if let query, !query.isEmpty { items.append(URLQueryItem(name: "query", value: query)) }
+        if let before { items.append(URLQueryItem(name: "before", value: before.formatted(.iso8601))) }
+        return try await get("/chats", items, patience: .list)
+    }
+
+    func messages(chat id: String, before: String? = nil, limit: Int = 40) async throws -> ChatPage {
+        var items = [URLQueryItem(name: "limit", value: String(limit))]
+        if let before { items.append(URLQueryItem(name: "before", value: before)) }
+        return try await get("/chats/\(id)/messages", items, patience: .list)
+    }
+
+    func image(chat id: String, image: String, width: Int?) async throws -> Data {
+        try await raw("GET", "/chats/\(id)/images/\(image)", width.map { [URLQueryItem(name: "w", value: String($0))] } ?? [], patience: .list)
+    }
+
+    func reply(chat id: String, text: String, via: String = "auto", clientId: String) async throws -> ReplyTicket {
+        try decode(await send("POST", "/chats/\(id)/reply", body: ["text": text, "via": via, "clientId": clientId], patience: .list))
+    }
+
+    func markRead(chat id: String) async throws { try await post("/chats/\(id)/read") }
+    func openOnPC(chat id: String) async throws { try await post("/chats/\(id)/open") }
+
+    func notifications(limit: Int = 50) async throws -> [ChatNotice] {
+        try await get("/notifications", [URLQueryItem(name: "limit", value: String(limit))], patience: .list)
+    }
+
+    func markNotificationsRead(_ ids: [String]) async throws { try await post("/notifications/read", ["ids": ids]) }
+    func markAllNotificationsRead() async throws { try await post("/notifications/read", ["all": true]) }
+    func noticeSettings() async throws -> NoticeSettings { try await get("/notifications/settings") }
+    func setNoticeSettings(_ s: NoticeSettings) async throws { try await post("/notifications/settings", s) }
+
+    // MARK: Voices
+
+    func voices() async throws -> VoicePack { try await get("/voices") }
+    func installVoices() async throws { try await post("/voices/install") }
+    func removeVoices() async throws { _ = try await send("DELETE", "/voices") }
+    func voiceSample(_ id: String) async throws -> Data { try await raw("GET", "/voices/\(id)/sample", patience: .list) }
+
+    // MARK: Addresses
+
+    /// ws:// address with the token, for BridgeSocket.
+    func socketURL(_ path: String, _ query: [URLQueryItem] = []) -> URL? {
+        address.url(scheme: "ws", path, query + [URLQueryItem(name: "token", value: token ?? "")])
+    }
+
+    var mp3StreamURL: URL? { address.url("/audio/stream.mp3", [URLQueryItem(name: "token", value: token ?? "")]) }
 
     // MARK: Plumbing
 
-    func get<T: Decodable>(_ path: String) async throws -> T {
-        let data = try await send("GET", path, body: Optional<String>.none)
-        return try JSONDecoder().decode(T.self, from: data)
+    private func get<T: Decodable>(_ path: String, _ query: [URLQueryItem] = [], patience: Patience = .command, authorized: Bool = true) async throws -> T {
+        try decode(await raw("GET", path, query, patience: patience, authorized: authorized))
     }
 
-    @discardableResult
-    func send<B: Encodable>(_ method: String, _ path: String, body: B?) async throws -> Data {
-        let (data, response) = try await raw(method, path, body: body)
-        try check(response)
-        return data
+    private func post(_ path: String) async throws { _ = try await send("POST", path) }
+    private func post(_ path: String, _ body: some Encodable) async throws { _ = try await send("POST", path, body: body) }
+
+    private func send(_ method: String, _ path: String) async throws -> Data { try await raw(method, path) }
+
+    private func send(_ method: String, _ path: String, body: some Encodable, patience: Patience = .command, authorized: Bool = true) async throws -> Data {
+        try await raw(method, path, body: BridgeJSON.encoder.encode(body), patience: patience, authorized: authorized)
     }
 
-    private func raw<B: Encodable>(_ method: String, _ path: String, body: B?, authorize: Bool = true) async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: url(path))
-        request.httpMethod = method
-        request.timeoutInterval = 8
-        if authorize, let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONEncoder().encode(body)
-        }
+    private func decode<T: Decodable>(_ data: Data) throws -> T {
         do {
-            let (data, response) = try await session.data(for: request)
-            guard let http = response as? HTTPURLResponse else { throw BridgeError.offline }
-            return (data, http)
-        } catch is URLError {
-            throw BridgeError.offline
+            return try BridgeJSON.decoder.decode(T.self, from: data)
+        } catch {
+            PhoneLog.error(.net, "answer not understood", ["type": "\(T.self)", "error": String(describing: error).prefix(300).description])
+            throw BridgeError.badAnswer
         }
     }
 
-    private func check(_ response: HTTPURLResponse) throws {
-        switch response.statusCode {
-        case 200..<300: return
-        case 401: throw BridgeError.unauthorized
-        default: throw BridgeError.server(response.statusCode)
+    private func raw(_ method: String, _ path: String, _ query: [URLQueryItem] = [], body: Data? = nil,
+                     contentType: String = "application/json", patience: Patience = .command, authorized: Bool = true) async throws -> Data {
+        guard let url = address.url(path, query) else { throw BridgeError.offline }
+        var request = URLRequest(url: url, timeoutInterval: patience.rawValue)
+        request.httpMethod = method
+        if authorized, let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if let body {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            request.httpBody = body
         }
+        let data: Data, response: URLResponse
+        do {
+            (data, response) = try await Self.session.data(for: request)
+        } catch let error as URLError {
+            throw Self.meaning(of: error)
+        }
+        guard let http = response as? HTTPURLResponse else { throw BridgeError.offline }
+        switch http.statusCode {
+        case 200..<300: return data
+        case 401 where authorized: throw BridgeError.unauthorized
+        case 400..<500:
+            struct Refusal: Decodable { let error: String? }
+            if let text = (try? JSONDecoder().decode(Refusal.self, from: data))?.error { throw BridgeError.refused(text) }
+            throw BridgeError.server(http.statusCode)
+        default: throw BridgeError.server(http.statusCode)
+        }
+    }
+
+    static func meaning(of error: URLError) -> Error {
+        if error.code == .cancelled || Task.isCancelled { return CancellationError() }
+        // The only sign of a refused Local Network permission is in the text of the underlying error.
+        if String(describing: error.userInfo).localizedCaseInsensitiveContains("local network prohibited") { return BridgeError.localNetworkDenied }
+        return BridgeError.offline
     }
 }

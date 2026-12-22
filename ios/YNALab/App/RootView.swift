@@ -1,93 +1,96 @@
 import SwiftUI
 
-enum AppTab: String, CaseIterable, Identifiable {
-    case calls = "Chiamate", pc = "PC", agenda = "Agenda", alarms = "Sveglie", music = "Musica", photos = "Foto"
-    var id: String { rawValue }
-    var icon: String {
-        switch self {
-        case .calls: "phone"
-        case .pc: "desktopcomputer"
-        case .agenda: "calendar"
-        case .alarms: "alarm"
-        case .music: "music.note"
-        case .photos: "photo.on.rectangle"
-        }
-    }
-}
-
-enum CallKind: Equatable {
-    case pc, phone, briefing
-}
-
+/// The frame of the app: six sections that stay alive, what covers them, and the call above everything.
 struct RootView: View {
-    @Environment(AppModel.self) private var model
-    @State private var tab: AppTab = .calls
+    @Environment(AppModel.self) private var app
+    @Environment(Router.self) private var router
+    @Environment(CallCenter.self) private var call
+    @Environment(Connection.self) private var connection
 
     var body: some View {
+        @Bindable var router = router
         ZStack {
-            GlowBackground()
-            if model.needsPairing {
-                PairingView().transition(.opacity)
-            } else {
+            Backdrop()
+            sections
+            if let cover = router.cover {
+                CoverView(cover: cover)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(cover == .ringing ? 3 : 1)
+            }
+            if call.isActive, call.isExpanded {
+                CallScreen()
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .zIndex(2)
+            }
+            BannerView().zIndex(4)
+        }
+        .animation(Theme.Motion.panel, value: router.cover)
+        .animation(Theme.Motion.panel, value: call.isExpanded)
+        .animation(Theme.Motion.panel, value: call.isActive)
+        .sheet(isPresented: Binding(get: { router.settings != nil }, set: { if !$0 { router.settings = nil } })) {
+            SettingsView(start: router.settings ?? .home)
+                .presentationBackground { Backdrop() }
+                .presentationCornerRadius(26)
+        }
+        .onChange(of: connection.state == .unpaired, initial: true) { _, unpaired in
+            if unpaired { router.cover = .pairing }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private var sections: some View {
+        ZStack {
+            ForEach(AppTab.allCases) { tab in
+                if router.opened.contains(tab) {
+                    let isInFront = router.tab == tab
+                    SectionView(tab: tab)
+                        .environment(\.isInFront, isInFront && router.cover == nil && !(call.isActive && call.isExpanded))
+                        .opacity(isInFront ? 1 : 0)
+                        .allowsHitTesting(isInFront)
+                        .accessibilityHidden(!isInFront)
+                }
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: router.tab)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if router.showsTabBar {
                 VStack(spacing: 0) {
-                    Group {
-                        switch tab {
-                        case .calls: CallsView()
-                        case .pc: PCView()
-                        case .agenda: AgendaView()
-                        case .alarms: AlarmsView()
-                        case .music: MusicView()
-                        case .photos: PhotosView()
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .transition(.opacity)
-                    .id(tab)
-                    tabBar
+                    if call.isActive { CallBar() }
+                    TabBar()
                 }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: model.needsPairing)
-        .animation(.easeInOut(duration: 0.15), value: tab)
-        .fullScreenCover(item: overlayBinding) { overlay in
-            switch overlay.value {
-            case .incomingAlarmCall(let caller): IncomingCallView(caller: caller)
-            case .morningCall(let caller): MorningCallView(caller: caller)
-            case .claudeCall(let kind): ClaudeCallView(kind: kind)
-            }
-        }
-    }
-
-    private var tabBar: some View {
-        HStack(spacing: 0) {
-            ForEach(AppTab.allCases) { item in
-                Button {
-                    Theme.tap()
-                    tab = item
-                } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon).font(.system(size: 21, weight: .regular))
-                        Text(item.rawValue).font(.system(size: 10, weight: .medium))
-                    }
-                    .foregroundStyle(tab == item ? Theme.neon : Theme.secondaryText)
-                    .shadow(color: tab == item ? Theme.neon.opacity(0.9) : .clear, radius: 6)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 8)
-                    .padding(.bottom, 2)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .background(Theme.background.opacity(0.94).ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Theme.neon.opacity(0.35)).frame(height: 1) }
-    }
-
-    private var overlayBinding: Binding<IdentifiedOverlay?> {
-        Binding(get: { model.overlay.map(IdentifiedOverlay.init) }, set: { model.overlay = $0?.value })
+        .animation(Theme.Motion.panel, value: router.showsTabBar)
+        .ignoresSafeArea(.keyboard, edges: router.showsTabBar ? .bottom : [])
+        .accessibilityHidden(router.cover != nil || (call.isActive && call.isExpanded))
     }
 }
 
-struct IdentifiedOverlay: Identifiable {
-    let value: AppModel.Overlay
-    var id: String { String(describing: value) }
+private struct SectionView: View {
+    let tab: AppTab
+
+    var body: some View {
+        switch tab {
+        case .claude: ClaudeView()
+        case .pc: PCView()
+        case .agenda: AgendaView()
+        case .alarms: AlarmsView()
+        case .music: MusicView()
+        case .photos: PhotosView()
+        }
+    }
+}
+
+private struct CoverView: View {
+    let cover: Router.Cover
+
+    var body: some View {
+        switch cover {
+        case .screen(let index): RemoteScreenView(screen: index)
+        case .tidy: TidyView()
+        case .ringing: RingingView()
+        case .pairing: PairingView()
+        }
+    }
 }
