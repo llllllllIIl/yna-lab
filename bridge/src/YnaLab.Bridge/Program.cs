@@ -6,6 +6,7 @@ using YnaLab.Bridge.Call;
 using YnaLab.Bridge.Chat;
 using YnaLab.Bridge.Chats;
 using YnaLab.Bridge.Config;
+using YnaLab.Bridge.Diagnostics;
 using YnaLab.Bridge.Events;
 using YnaLab.Bridge.History;
 using YnaLab.Bridge.Media;
@@ -25,7 +26,7 @@ var startupOptions = new BridgeOptions();
 if (!builder.Environment.IsEnvironment("Testing") && !args.Contains("--console"))
 {
     builder.Logging.ClearProviders();
-    builder.Logging.AddProvider(new FileLoggerProvider(startupOptions.LogDir));
+    builder.Logging.AddProvider(new FileLoggerProvider(startupOptions.LogDir, TimeProvider.System));
 }
 builder.Services.AddSingleton(startupOptions);
 builder.Services.TryAddSingleton(TimeProvider.System);
@@ -44,6 +45,7 @@ builder.Services.AddSingleton<AudioBroadcaster>();
 builder.Services.AddSingleton<IStreamingState>(sp => sp.GetRequiredService<AudioBroadcaster>());
 builder.Services.AddSingleton<ShutdownState>();
 builder.Services.AddSingleton<SleepRequest>();
+builder.Services.AddSingleton<PhoneLogStore>();
 builder.Services.TryAddSingleton<IClaudeRunner, ClaudeRunner>();
 builder.Services.AddSingleton<ChatGate>();
 builder.Services.TryAddSingleton<IScreens, WindowsScreens>();
@@ -81,6 +83,7 @@ var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalV
 app.MapIdentity(version);
 app.MapPairing();
 app.MapSystem();
+app.MapDiagnostics();
 app.MapHistory();
 app.MapMedia();
 app.MapAudio();

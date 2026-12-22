@@ -279,7 +279,7 @@ The PC can speak Claude's sentences in a call with its own voices. They are one 
 
 | Route | Response |
 |---|---|
-| `POST /diagnostics/phone` | the app's own log (JSON lines, at most 2 MB, `Content-Encoding: gzip` accepted) → `204` · `413`. It stays on this PC, in the bridge's log folder |
+| `POST /diagnostics/phone` | the app's own log (JSON lines, at most 2 MB, `Content-Encoding: gzip` accepted) → `204` · `413` · `400` damaged gzip. It stays on this PC, in the bridge's log folder |
 
 ## PC screen
 
