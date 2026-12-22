@@ -44,8 +44,8 @@ use the PC's Tailscale name instead of the home IP. No port is opened to the int
 ## Good to know
 
 - The PC must be on with your user signed in (a locked screen is fine).
-- From the phone Claude can read files on its own; anything else (commands, edits, clicks, shutdown) asks
-  **Allow / Deny** on the phone. No answer within 2 minutes means "Deny".
+- During a call Claude can read files and look at the screen on its own; commands, edits and clicks wait for
+  your spoken **yes**. No answer within 2 minutes means no. What you already allowed in Claude Code's settings doesn't ask.
 - New chats work in the folder `C:\Users\<you>\AssistenteiPhone`.
 - Streamed music is the whole PC's audio, 2–4 seconds behind. The equalizer only changes what the phone plays.
 - During Spotify ads the bridge mutes Spotify and unmutes it afterwards (can be turned off in the app).
