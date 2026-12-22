@@ -1,39 +1,55 @@
 import CoreGraphics
+import Foundation
 
-/// Where the face is inside the square avatar picture, as 0…1 fractions (origin top-left).
-struct AvatarGeometry: Codable, Equatable {
+/// Where the parts of the face are inside the square picture, as 0…1 fractions of its side (origin top-left).
+struct AvatarGeometry: Codable, Equatable, Sendable {
+    struct Eye: Codable, Equatable, Sendable {
+        /// Centre, half width, and how far the eye opens above and below the centre.
+        var x, y, halfWidth, above, below: CGFloat
+    }
+
+    /// Between the lips.
     var mouthCenter: CGPoint
     var mouthWidth: CGFloat
+    /// Height of the chin, measured along the face.
     var chinY: CGFloat
     var jawWidth: CGFloat
 
-    /// Converts Vision results (normalized, origin bottom-left) into the geometry of a square crop around the face.
-    /// Returns the crop rectangle in image pixels and the geometry inside it.
-    static func compute(imageSize: CGSize, faceBox: CGRect, lips: [CGPoint]) -> (crop: CGRect, geometry: AvatarGeometry)? {
-        guard imageSize.width > 0, imageSize.height > 0, !lips.isEmpty else { return nil }
-        func toImage(_ p: CGPoint) -> CGPoint {
-            CGPoint(x: (faceBox.minX + p.x * faceBox.width) * imageSize.width,
-                    y: (1 - (faceBox.minY + p.y * faceBox.height)) * imageSize.height)
+    // Not measured by version 1 of the app: optional, so that its files can still be read.
+    var version: Int?
+    /// Inclination of the head, in radians.
+    var roll: CGFloat?
+    /// How much the line between the lips dips in the middle.
+    var lipSag: CGFloat?
+    var noseY: CGFloat?
+    /// Both or none: a face that closes one eye is not nice to see.
+    var leftEye: Eye?
+    var rightEye: Eye?
+    /// Colour of the skin around the mouth: red, green, blue, 0…1.
+    var skin: [CGFloat]?
+
+    static let currentVersion = 2
+    var needsUpdate: Bool { (version ?? 1) < Self.currentVersion }
+
+    /// The light on the face compared with an ordinary photo, for what the photo does not show: teeth, tongue.
+    var light: [CGFloat] {
+        guard let skin, skin.count == 3 else { return [0.9, 0.9, 0.9] }
+        let ordinary: [CGFloat] = [0.80, 0.62, 0.52]
+        let brightness: CGFloat = (skin[0] * 0.30 + skin[1] * 0.59 + skin[2] * 0.11) / 0.66
+        // Mostly the brightness, and a little of the colour: a dark skin does not have dark teeth.
+        let strength: CGFloat = pow(brightness, 0.6)
+        return (0..<3).map { i in
+            let tint: CGFloat = min(1.4, max(0.6, skin[i] / ordinary[i] / max(0.05, brightness)))
+            return min(1.05, max(0.25, strength * (0.75 + 0.25 * tint)))
         }
-        let face = CGRect(x: faceBox.minX * imageSize.width,
-                          y: (1 - faceBox.maxY) * imageSize.height,
-                          width: faceBox.width * imageSize.width,
-                          height: faceBox.height * imageSize.height)
-        let lipPoints = lips.map(toImage)
-        let minX = lipPoints.map(\.x).min()!, maxX = lipPoints.map(\.x).max()!
-        let minY = lipPoints.map(\.y).min()!, maxY = lipPoints.map(\.y).max()!
-
-        var side = max(face.width, face.height) * 1.9
-        side = min(side, imageSize.width, imageSize.height)
-        var crop = CGRect(x: face.midX - side / 2, y: face.midY - side / 2, width: side, height: side)
-        crop.origin.x = min(max(0, crop.origin.x), imageSize.width - side)
-        crop.origin.y = min(max(0, crop.origin.y), imageSize.height - side)
-
-        let geometry = AvatarGeometry(
-            mouthCenter: CGPoint(x: ((minX + maxX) / 2 - crop.minX) / side, y: ((minY + maxY) / 2 - crop.minY) / side),
-            mouthWidth: (maxX - minX) / side,
-            chinY: min(1, (face.maxY - crop.minY) / side),
-            jawWidth: face.width * 0.8 / side)
-        return (crop, geometry)
     }
+
+    /// The portrait drawn for who has not chosen a photo.
+    static let drawn: AvatarGeometry = {
+        let side: CGFloat = 768
+        func eye(_ x: CGFloat) -> Eye { Eye(x: x / side, y: 347 / side, halfWidth: 44 / side, above: 18 / side, below: 18 / side) }
+        return AvatarGeometry(mouthCenter: CGPoint(x: 390 / side, y: 502.5 / side), mouthWidth: 128 / side, chinY: 609 / side,
+                              jawWidth: 246 / side, version: currentVersion, roll: 0, lipSag: 12.5 / side, noseY: 455 / side,
+                              leftEye: eye(313.5), rightEye: eye(467), skin: [0.80, 0.62, 0.52])
+    }()
 }
