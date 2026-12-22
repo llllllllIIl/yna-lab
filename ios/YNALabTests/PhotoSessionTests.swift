@@ -1,5 +1,6 @@
 import AVFoundation
 import Photos
+import QuartzCore
 import XCTest
 @testable import YNALab
 
@@ -11,7 +12,8 @@ final class PhotoSessionTests: XCTestCase {
     private var clock: HandClock!
     private var folder = URL.temporaryDirectory
     private var defaults: UserDefaults!
-    private var now = 100.0
+    /// Later than the cards, that are laid before the test has its hands on the clock.
+    private var now = CACurrentMediaTime() + 60
 
     private func open(_ count: Int = 8) async -> TidySession {
         folder = URL.temporaryDirectory.appending(path: "session-tests-\(UUID().uuidString)", directoryHint: .isDirectory)

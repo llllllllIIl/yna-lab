@@ -67,6 +67,7 @@ final class PhotosTests: XCTestCase {
         app.buttons["close"].tap()
         let hero = app.buttons["hero-month"]
         XCTAssertTrue(hero.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["close"].waitForNonExistence(timeout: 6))
         picture("photos-home-few")
         hero.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 6))
@@ -123,7 +124,9 @@ final class PhotosTests: XCTestCase {
     @MainActor
     func testTheRealLibrary() {
         launch("real")
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        let isThere = card.waitForExistence(timeout: 20)
+        picture("photos-real-open")
+        XCTAssertTrue(isThere)
         let first = place
         drag(-190)
         XCTAssertNotEqual(place, first)

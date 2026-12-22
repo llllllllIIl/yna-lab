@@ -101,7 +101,7 @@ struct PageHeader<Trailing: View>: View {
             IconKey(.back, "Indietro", action: back)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).type(.subheading).foregroundStyle(Theme.text).lineLimit(1)
-                if let subtitle { Text(subtitle).type(.note).foregroundStyle(subtitleColor).lineLimit(1) }
+                if let subtitle { Text(subtitle).type(.note).foregroundStyle(subtitleColor).lineLimit(1).minimumScaleFactor(0.8) }
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)

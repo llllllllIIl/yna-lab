@@ -40,13 +40,13 @@ struct BinView: View {
     }
 
     private func header(_ all: [PhotoItem], _ going: [PhotoItem]) -> some View {
-        PageHeader("Cestino", subtitle: all.isEmpty ? nil : "Tocca quello che vuoi tenere", back: leave) {
+        PageHeader("Cestino", subtitle: all.isEmpty || typeSize.isAccessibilitySize ? nil : "Tocca quello che vuoi tenere", back: leave) {
             if !all.isEmpty {
                 Button {
                     Haptics.selection()
                     withAnimation(.easeOut(duration: 0.2)) { kept = going.isEmpty ? [] : Set(all.map(\.id)) }
                 } label: {
-                    Text(going.isEmpty ? "Ripensaci" : "Tieni tutto").type(.key).lineLimit(1).padding(.horizontal, 14)
+                    Text(going.isEmpty ? "Ripensaci" : "Tieni tutto").type(.key).lineLimit(1).padding(.horizontal, 12)
                 }
                 .buttonStyle(KeyStyle(height: 44, radius: Theme.Radius.icon))
                 .disabled(photos.isEmptying)
@@ -59,6 +59,8 @@ struct BinView: View {
         let summary = BinSummary(going, sizes: photos.sizes)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                // With large letters it does not fit beside the key.
+                if typeSize.isAccessibilitySize { Text("Tocca quello che vuoi tenere").type(.secondary).foregroundStyle(Theme.text2) }
                 BinTotal(summary: summary, sizes: photos.sizes)
                 if !everything.videos.isEmpty {
                     title("Video", everything.videoBytes).padding(.top, 24)
@@ -110,9 +112,12 @@ struct BinView: View {
         .modifier(BottomRoom())
         .frame(maxWidth: .infinity)
         .background {
-            LinearGradient(stops: [.init(color: Color(hex: 0x020614, opacity: 0), location: 0), .init(color: Color(hex: 0x020614), location: 0.46)], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Color(hex: 0x020614, opacity: 0), Color(hex: 0x020614)], startPoint: .top, endPoint: .bottom).frame(height: 40)
+                Color(hex: 0x020614)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
     }
 

@@ -69,10 +69,11 @@ struct CardStamp: View {
         let signal = node.signal
         if signal.side != .none, signal.amount > 0 {
             let tone: Tone = signal.side == .left ? .red : .blue
-            ZStack(alignment: signal.side == .left ? .topTrailing : signal.side == .right ? .topLeading : .top) {
+            ZStack(alignment: signal.side == .left ? .topTrailing : signal.side == .right ? .topLeading : .bottom) {
                 Color.clear
                 Group {
-                    shade
+                    // Going up it is the lower edge that stays on the screen.
+                    shade.scaleEffect(y: signal.side == .up ? -1 : 1)
                     wash(signal.side).opacity(signal.amount)
                 }
                 .opacity(min(1, signal.amount * 2))

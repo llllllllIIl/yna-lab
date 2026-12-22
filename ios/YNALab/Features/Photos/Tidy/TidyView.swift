@@ -82,7 +82,7 @@ private struct TidyPage: View {
                         DeckView(session: session, hidden: opened?.item.id, tapped: touched)
                             .padding(.top, 14)
                             .zIndex(1)
-                        TidyCaption(session: session, isFirstTime: photos.isFirstTime).padding(.top, 10)
+                        TidyCaption(session: session, isFirstTime: photos.isFirstTime, explainsTheBin: photos.explainsTheBin).padding(.top, 10)
                     }
                     FilmStrip(session: session).padding(.top, 11)
                     DecisionKeys(session: session).padding(.top, 22).padding(.horizontal, Theme.margin)
@@ -159,8 +159,9 @@ private struct TidyPage: View {
     /// Moments that need a finger, for the automatic pictures.
     private func perform(_ step: String?) async {
         guard let step else { return }
-        try? await Task.sleep(for: .milliseconds(900))
         let engine = session.engine
+        while engine.front?.media.image == nil, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
+        try? await Task.sleep(for: .milliseconds(700))
         func hold(_ x: CGFloat, _ y: CGFloat) {
             engine.dragBegan(at: CGPoint(x: engine.table.size.width * 0.6, y: engine.table.size.height * 0.3), translation: .zero)
             engine.dragMoved(CGPoint(x: x, y: y))
@@ -187,6 +188,7 @@ private struct TidyPage: View {
 private struct TidyCaption: View {
     let session: TidySession
     let isFirstTime: Bool
+    let explainsTheBin: Bool
 
     var body: some View {
         let engine = session.engine
@@ -199,6 +201,8 @@ private struct TidyCaption: View {
                 Text("Lascia per tenere").foregroundStyle(Color(hex: 0xCDEEFF))
             } else if engine.armed == .up {
                 Text("Preferita e tenuta").foregroundStyle(Color(hex: 0xCDEEFF))
+            } else if explainsTheBin {
+                Text(PhotoText.binNotice).foregroundStyle(Theme.text)
             } else if isFirstTime {
                 Text("Scorri a sinistra per eliminare, a destra per tenere").foregroundStyle(Theme.text2)
             } else {

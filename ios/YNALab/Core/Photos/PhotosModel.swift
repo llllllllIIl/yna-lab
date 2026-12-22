@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// The photo library being tidied: what was kept, what is in the bin, where the user had arrived.
 /// Nothing leaves the library until the user empties the bin and iOS has asked for confirmation.
@@ -24,6 +25,8 @@ final class PhotosModel {
     private(set) var isEmptying = false
     /// Nothing decided yet in this app: a few words explain the gesture.
     private(set) var isFirstTime = false
+    /// The first photo thrown away: for a moment the app says that it was not deleted.
+    private(set) var explainsTheBin = false
     var order: MonthOrder {
         didSet {
             defaults.set(order.rawValue, forKey: "photoMonthOrder")
@@ -124,9 +127,11 @@ final class PhotosModel {
         let gone = Set(index.items.map(\.id)).subtracting(items.map(\.id))
         index = new
         sizes = await store.known(for: items)
+        // The home and the tidying page both begin from it.
+        if !again { overview = await count() }
         phase = .ready
         session?.follow(removed: gone, updated: [])
-        refreshOverview()
+        if again { refreshOverview() }
         measure()
     }
 
@@ -160,11 +165,19 @@ final class PhotosModel {
     func record(_ id: String, _ choice: PhotoChoice) {
         write([.choice(id, choice)])
         if choice == .love { Task { await library.setFavorite(id, true) } }
-        if choice == .bin, !knowsTheBin {
-            knowsTheBin = true
-            banners.show("Va nel cestino di YNA Lab", "Non è ancora eliminata.", glyph: .trash)
-        }
+        if choice == .bin, !knowsTheBin { explainTheBin() }
         isFirstTime = false
+    }
+
+    /// Under the card and not above it: a banner would cover the way out and the bin itself.
+    private func explainTheBin() {
+        knowsTheBin = true
+        explainsTheBin = true
+        UIAccessibility.post(notification: .announcement, argument: PhotoText.binNotice)
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            explainsTheBin = false
+        }
     }
 
     func takeBack(_ id: String) {
@@ -182,14 +195,14 @@ final class PhotosModel {
 
     // MARK: Going through a group
 
-    /// Goes on with the group already open, with the one left the last time, or with the one that weighs the most.
+    /// Goes on with the group already open, with the month in progress, or with the one that weighs the most.
     func tidy(_ scope: TidyScope? = nil) {
         guard phase == .ready else { return }
-        let last = defaults.string(forKey: "photoScope").flatMap(TidyScope.init)
-        guard let wanted = scope ?? session?.scope ?? overview.hero?.scope ?? last ?? (index.items.isEmpty ? nil : .everything) else { return }
+        guard let wanted = scope ?? session?.scope ?? overview.hero?.scope ?? (index.items.isEmpty ? nil : .everything) else { return }
         if session?.scope == wanted, session?.isFinished == false { return }
         session?.close()
-        defaults.set(wanted.text, forKey: "photoScope")
+        // Screenshots and videos do not take the place of the month in progress.
+        if case .month = wanted { defaults.set(wanted.text, forKey: "photoScope") }
         session = TidySession(wanted, model: self)
     }
 
@@ -292,6 +305,14 @@ final class PhotosModel {
         return part.isEmpty ? nil : part
     }
 
+    private func count() async -> PhotosOverview {
+        let (index, decisions, sizes, order) = (index, decisions, sizes, order)
+        let last = defaults.string(forKey: "photoScope").flatMap(TidyScope.init)
+        return await Task.detached(priority: .userInitiated) {
+            PhotosOverview(index, decisions: decisions, sizes: sizes, order: order, last: last)
+        }.value
+    }
+
     /// One count at a time, away from the screen; not while photos are being tidied, nobody sees it then.
     func refreshOverview() {
         guard counting == nil else {
@@ -302,11 +323,7 @@ final class PhotosModel {
         counting = Task {
             repeat {
                 mustCount = false
-                let (index, decisions, sizes, order) = (index, decisions, sizes, order)
-                let last = defaults.string(forKey: "photoScope").flatMap(TidyScope.init)
-                let new = await Task.detached(priority: .userInitiated) {
-                    PhotosOverview(index, decisions: decisions, sizes: sizes, order: order, last: last)
-                }.value
+                let new = await count()
                 if new != overview { overview = new }
             } while mustCount
             counting = nil

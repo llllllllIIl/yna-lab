@@ -44,6 +44,8 @@ private struct PhotosHome: View {
             }
         }
         .page()
+        // The frame hides what is covered, but not through a navigation stack.
+        .accessibilityHidden(!isInFront)
         .task(id: isInFront) { if isInFront { photos.open() } }
         .onChange(of: router.cover) { _, cover in if cover == nil { photos.refreshOverview() } }
     }

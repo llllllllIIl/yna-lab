@@ -2,6 +2,8 @@ import Foundation
 
 /// Numbers, sizes and dates of the photos, as an Italian would write them.
 enum PhotoText {
+    static let binNotice = "Va nel cestino di YNA Lab, non è ancora eliminata."
+
     static let months = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
                          "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
 

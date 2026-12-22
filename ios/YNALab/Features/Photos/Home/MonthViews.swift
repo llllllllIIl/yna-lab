@@ -41,11 +41,12 @@ struct HeroMonth: View {
             .contentShape(shape)
         }
         .buttonStyle(PressedPicture())
-        .background { FloorLight(strength: 0.42).padding(.horizontal, -70).padding(.vertical, -60) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(group.isStarted ? "Riprendi" : "Inizia") \(group.scope.title), \(group.details)")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("hero-month")
+        // After the rest, so that the place to touch does not grow with the light.
+        .background { FloorLight(strength: 0.42).padding(.horizontal, -70).padding(.vertical, -60).allowsHitTesting(false).accessibilityHidden(true) }
     }
 }
 
@@ -100,7 +101,7 @@ struct CollectionTile: View {
                     GeometryReader { space in
                         PhotoThumb(id: cover, size: CGSize(width: 84, height: space.size.height))
                             .opacity(0.75)
-                            .mask { LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.9)], startPoint: .leading, endPoint: .trailing) }
+                            .mask { LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: .black, location: 1)], startPoint: .leading, endPoint: .trailing) }
                             .frame(maxWidth: .infinity, alignment: .trailing)
                     }
                 }
