@@ -35,14 +35,16 @@ struct PhotoViewer: View {
         GeometryReader { space in
             let screen = space.size
             let whole = CardLayout.whole(item.pixels, in: screen)
-            let small = place.width > 0 && whole.width > 0 ? min(1, CardLayout.photo(item.pixels, in: place.size).width / whole.width) : 0.9
-            let shrink = max(0.6, 1 - abs(pull.height) / 1400)
+            let small: CGFloat = place.width > 0 && whole.width > 0 ? min(1, CardLayout.photo(item.pixels, in: place.size).width / whole.width) : 0.9
+            let shrink: CGFloat = max(0.6, 1 - pull.height / 1400)
+            let lift: CGFloat = place.width > 0 ? place.midY - screen.height / 2 : 0
+            let night: Double = isOpen ? max(0.2, 1 - Double(pull.height) / 420) : 0
             ZStack {
-                Theme.night.opacity(isOpen ? max(0.2, 1 - abs(pull.height) / 420) : 0)
+                Theme.night.opacity(night)
                 if let picture = sharp ?? image {
                     ZoomSurface(image: picture, onPull: pulled, onTap: { showsKeys.toggle() })
                         .scaleEffect(isOpen ? shrink : small)
-                        .offset(x: isOpen ? pull.width : 0, y: isOpen ? pull.height : place.width > 0 ? place.midY - screen.height / 2 : 0)
+                        .offset(x: isOpen ? pull.width : 0, y: isOpen ? pull.height : lift)
                         .opacity(isOpen || !reduceMotion ? 1 : 0)
                 }
             }

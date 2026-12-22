@@ -1,5 +1,5 @@
 import AVFoundation
-import Photos
+@preconcurrency import Photos
 import UIKit
 
 /// The photo library of the iPhone. PhotoKit answers from its own threads: nothing here belongs to the main actor.
