@@ -91,6 +91,9 @@ internal sealed partial class PowerShellScanner
             {
                 case ')' or '}' or '<' when !(c == '<' && Has(1, '#')):
                     throw new UnreadableException();
+                case '<' when current.InWord || !StartsComment():
+                case '#' when !current.InWord && !StartsComment():
+                    throw new UnreadableException(); // inside a word it is not a comment, and what follows runs
                 case '<':
                     Skip("#>");
                     break;
@@ -137,12 +140,15 @@ internal sealed partial class PowerShellScanner
                     break;
                 case '`':
                     if (_at + 1 >= _text.Length) throw new UnreadableException();
+                    // -a`; and -a` at the end of a line finish the command all the same.
+                    if (char.IsPunctuation(_text[_at + 1]) || char.IsSymbol(_text[_at + 1]) || current.InWord && _text[_at + 1] == '\n') throw new UnreadableException();
                     if (_text[_at + 1] == '\n') current.EndWord(); else current.Escape(_text[_at + 1]);
                     _at += 2;
                     break;
                 case '$' when Has(1, '{'):
                     var close = _text.IndexOf('}', _at);
                     if (close < 0) throw new UnreadableException();
+                    if (_text.AsSpan(_at, close - _at).ContainsAny(' ', '\t', '\n')) throw new UnreadableException(); // can be a block
                     current.Variable(_text[(_at + 2)..close]);
                     _at = close + 1;
                     break;
@@ -160,6 +166,8 @@ internal sealed partial class PowerShellScanner
             }
         }
     }
+
+    private bool StartsComment() => _at == 0 || char.IsWhiteSpace(_text[_at - 1]) || _text[_at - 1] is ';' or '|' or '&' or '(' or ')' or '{' or '}';
 
     private void Skip(string mark)
     {
