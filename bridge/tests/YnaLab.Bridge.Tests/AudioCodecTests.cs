@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using YnaLab.Bridge.Audio;
 
@@ -289,11 +290,16 @@ public class AudioCodecTests
     private sealed class SlowEncoders : IEncoderFactory
     {
         public readonly ManualResetEventSlim Release = new();
+        public readonly ConcurrentQueue<float> Heard = new(); // the first sample of each block
 
         public IAudioEncoder Start(AudioCodec codec, int inputRate, int outputRate, Action<ReadOnlyMemory<byte>> output)
         {
             Release.Wait();
-            return new FakeEncoder(output);
+            return new FakeEncoder(bytes =>
+            {
+                Heard.Enqueue(MemoryMarshal.Cast<byte, float>(bytes.Span)[0]);
+                output(bytes);
+            });
         }
     }
 
@@ -343,5 +349,66 @@ public class AudioCodecTests
 
         foreach (var (packet, _, _) in await mp3.NextAsync(3))
             Assert.All(MemoryMarshal.Cast<byte, float>(packet.Payload.Span).ToArray(), sample => Assert.True(float.IsFinite(sample)));
+    }
+
+    [Fact]
+    public async Task What_was_played_while_the_aac_encoder_started_does_not_arrive_late()
+    {
+        var encoders = new SlowEncoders();
+        using var rig = new AudioRig(encoders);
+        await using var pcm = new PacketReader(await rig.ListenAsync());
+        var arriving = rig.ListenAsync(AudioCodec.Aac);
+        rig.Play(50, level: 0.9f);
+        await pcm.NextAsync(25);
+
+        encoders.Release.Set();
+        using var aac = await arriving;
+        await AudioRig.EventuallyAsync(() =>
+        {
+            rig.Play(1, level: 0.5f);
+            return encoders.Heard.Contains(0.5f);
+        });
+
+        Assert.InRange(encoders.Heard.Count(sample => sample == 0.9f), 0, 1); // the last block may still be on its way
+    }
+
+    [Fact]
+    public async Task While_the_aac_sound_flows_there_is_no_silence_in_it()
+    {
+        var encoders = new AdtsEncoders();
+        using var rig = new AudioRig(encoders);
+        await using var reader = new PacketReader(await rig.ListenAsync(AudioCodec.Aac));
+        await WarmUpAsync(rig, encoders);
+        rig.Play(10);
+        await PlayedAsync(reader, 1);
+
+        for (var i = 0; i < 30; i++)
+        {
+            rig.Play(10); // 100 ms, more than four frames
+            Assert.All(await reader.NextAsync(4), delivery => Assert.False(delivery.Packet.Silence));
+        }
+    }
+
+    [Fact]
+    public async Task The_mp3_lasts_as_long_as_the_time_whatever_the_pauses()
+    {
+        using var rig = new AudioRig(new FakeEncoderFactory());
+        await using var mp3 = new PacketReader(await rig.ListenAsync(AudioCodec.Mp3));
+        var start = rig.Time.GetTimestamp();
+        foreach (var pause in new[] { 90, 330, 540 })
+        {
+            rig.Play(5, level: 0.5f);
+            rig.Quiet(pause);
+        }
+        rig.Play(1, level: 0.9f);
+
+        var frames = 0;
+        for (var last = 0f; last != 0.9f;)
+        {
+            var samples = MemoryMarshal.Cast<byte, float>((await mp3.NextAsync()).Packet.Payload.Span).ToArray();
+            frames += samples.Length / 2;
+            last = samples[^1];
+        }
+        Assert.InRange(frames / 48000.0 - rig.Time.GetElapsedTime(start).TotalSeconds, -0.02, 0.02);
     }
 }
