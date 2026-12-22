@@ -128,8 +128,8 @@ public class ReviewFixTests
     [InlineData("127.0.0.1.nip.io", HttpStatusCode.Forbidden)]
     [InlineData("192.168.1.20:8765", HttpStatusCode.OK)]
     [InlineData("localhost:8765", HttpStatusCode.OK)]
-    [InlineData("pc-luca", HttpStatusCode.OK)]
-    [InlineData("pc-luca.tail1234.ts.net", HttpStatusCode.OK)]
+    [InlineData("pc-casa", HttpStatusCode.OK)]
+    [InlineData("pc-casa.tail1234.ts.net", HttpStatusCode.OK)]
     [InlineData("[fd7a:115c:a1e0::1]:8765", HttpStatusCode.OK)]
     public async Task Host_header_blocks_dns_rebinding(string host, HttpStatusCode expected)
     {
@@ -144,7 +144,7 @@ public class ReviewFixTests
     {
         using var app = new TestApp();
         var req = new HttpRequestMessage(HttpMethod.Get, "/pairing");
-        req.Headers.Host = "pc-luca";
+        req.Headers.Host = "pc-casa";
         Assert.Equal(HttpStatusCode.Forbidden, (await app.CreateClient().SendAsync(req)).StatusCode);
     }
 }
