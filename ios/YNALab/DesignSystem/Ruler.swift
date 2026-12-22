@@ -31,19 +31,19 @@ struct Ruler: View, Animatable {
 
     var body: some View {
         LightCanvas { context, size in
-            let x = size.width * min(1, max(0, value))
+            let x = size.width * CGFloat(min(1, max(0, value)))
             let base = edge == .bottom ? size.height : 0
             let direction: CGFloat = edge == .bottom ? -1 : 1
             for i in 0...max(1, ticks) {
                 let tx = size.width * CGFloat(i) / CGFloat(max(1, ticks))
                 let distance = abs(tx - x)
                 if let reach, distance > reach { continue }
-                let near = indexLength == nil ? 0 : Falloff.gauss(distance, spread)
+                let near: Double = indexLength == nil ? 0 : Falloff.gauss(Double(distance), Double(spread))
                 let isMajor = i % major == 0
-                let length = (isMajor ? majorLength : minorLength) + growth * near
+                let length = (isMajor ? majorLength : minorLength) + growth * CGFloat(near)
                 let isLit = fills && indexLength != nil && tx <= x + 0.5
                 let color = isLit ? Color(hex: 0x1766E8).mix(with: Theme.light, by: near) : Theme.tick.mix(with: Theme.light, by: near * 0.85)
-                let fade = reach.map { min(1, 1.15 - distance / $0) } ?? 1
+                let fade: Double = reach.map { min(1, 1.15 - Double(distance / $0)) } ?? 1
                 context.stroke(vertical(tx, base, base + direction * length), with: .color(color.opacity(fade)), lineWidth: isMajor ? 1.7 : 1.4)
             }
             guard let indexLength else { return }

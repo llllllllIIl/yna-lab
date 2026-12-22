@@ -103,7 +103,7 @@ struct NeonSlider: View {
     var body: some View {
         GeometryReader { space in
             let width = space.size.width
-            let x = width * min(1, max(0, value))
+            let x = width * CGFloat(min(1, max(0, value)))
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 2).fill(Color(hex: 0x1B3872)).frame(height: 4)
                 RoundedRectangle(cornerRadius: 2).fill(Theme.neon).frame(width: x, height: 4)
@@ -128,7 +128,7 @@ struct NeonSlider: View {
                     start = value
                     onEditing(true)
                 case .moved(let translation, _):
-                    let new = min(1, max(0, (start ?? value) + translation.x / max(1, width)))
+                    let new = min(1, max(0, (start ?? value) + Double(translation.x / max(1, width))))
                     if new != value, new == 0 || new == 1 { Haptics.selection() }
                     value = new
                 case .ended:

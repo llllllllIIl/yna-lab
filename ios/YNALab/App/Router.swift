@@ -54,16 +54,22 @@ final class Router {
         case .tab(let tab): show(tab) {}
         case .chat(let id): show(.claude) { claude = [.chat(id)] }
         case .notices: show(.claude) { claude = [.notices] }
-        case .call(let kind): startCall(kind)
+        case .call(let kind):
+            settings = nil
+            startCall(kind)
         case .screen(let index): show(.pc) { cover = .screen(index) }
         case .newAppointment: show(.agenda) { request = route }
         case .newAlarm: show(.alarms) { request = route }
         case .equalizer: show(.music) { music = [.equalizer] }
         case .tidy: show(.photos) { cover = .tidy }
         case .bin: show(.photos) { photos = [.bin] }
-        case .ringing: cover = .ringing
+        case .ringing:
+            settings = nil
+            cover = .ringing
         case .settings(let page): settings = page
-        case .pairing: cover = .pairing
+        case .pairing:
+            settings = nil
+            cover = .pairing
         }
     }
 

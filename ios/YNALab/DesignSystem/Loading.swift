@@ -49,7 +49,7 @@ struct CrossingLight: ViewModifier {
             if !reduceMotion {
                 GeometryReader { space in
                     TimelineView(.animation(minimumInterval: 1 / 30, paused: !isInFront)) { time in
-                        let t = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+                        let t = CGFloat(time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4)
                         LinearGradient(colors: [.clear, Theme.light.opacity(0.35), .clear], startPoint: .leading, endPoint: .trailing)
                             .frame(width: 120)
                             .offset(x: (space.size.width + 240) * t - 180)

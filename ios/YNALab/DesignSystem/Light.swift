@@ -121,8 +121,8 @@ struct RunningLight: View {
         } else {
             TimelineView(.animation(minimumInterval: 1 / 60, paused: !isInFront)) { time in
                 Canvas { context, size in
-                    let t = time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period
-                    let head = (size.width + length) * t
+                    let t = CGFloat(time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: period) / period)
+                    let head: CGFloat = (size.width + length) * t
                     let line = CGRect(x: head - length, y: size.height / 2 - 1, width: length, height: 2)
                     let light = Gradient(colors: [Theme.neon.opacity(0), Theme.neon, Theme.core])
                     context.fill(Path(roundedRect: line, cornerRadius: 1),
