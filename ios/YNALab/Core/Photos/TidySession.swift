@@ -140,9 +140,14 @@ final class TidySession {
         model.measureSoon(Array(ahead.prefix(4)))
     }
 
-    func close() {
+    /// Nobody is looking at it: nothing plays.
+    func rest() {
         video.stop()
         live.stop()
+    }
+
+    func close() {
+        rest()
         pictures.drop()
     }
 }

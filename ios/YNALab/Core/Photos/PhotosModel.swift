@@ -43,6 +43,7 @@ final class PhotosModel {
     @ObservationIgnored private var measuring: Task<Void, Never>?
     @ObservationIgnored private var counting: Task<Void, Never>?
     @ObservationIgnored private var mustCount = false
+    @ObservationIgnored private var isTidying = false
     @ObservationIgnored private var asked: Set<String> = []
 
     convenience init(banners: Banners, sound: AudioSessionOwner) {
@@ -187,10 +188,12 @@ final class PhotosModel {
         session = TidySession(wanted, model: self)
     }
 
-    /// The page was closed: the counts of the home follow what was decided.
+    func enter() { isTidying = true }
+
+    /// The page was closed: the group stays, with its way back, and the counts of the home follow what was decided.
     func leave() {
-        session?.close()
-        session = nil
+        isTidying = false
+        session?.rest()
         flush()
         refreshOverview()
     }
@@ -284,13 +287,13 @@ final class PhotosModel {
         return part.isEmpty ? nil : part
     }
 
-    /// One count at a time, away from the screen; not while a group is open, nobody sees it then.
+    /// One count at a time, away from the screen; not while photos are being tidied, nobody sees it then.
     func refreshOverview() {
         guard counting == nil else {
             mustCount = true
             return
         }
-        guard phase == .ready, session == nil || overview.count == 0 else { return }
+        guard phase == .ready, !isTidying || overview.count == 0 else { return }
         counting = Task {
             repeat {
                 mustCount = false

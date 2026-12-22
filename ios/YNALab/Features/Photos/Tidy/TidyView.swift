@@ -37,6 +37,7 @@ struct TidyView: View {
             await photos.opened()
             if photos.session == nil { photos.tidy() }
         }
+        .onAppear { photos.enter() }
         .onDisappear { photos.leave() }
     }
 
@@ -226,7 +227,15 @@ private struct FinishedNote: View {
         let waiting = session.binned
         VStack(spacing: 10) {
             Spacer(minLength: 0)
-            Icon(.check, size: 52).foregroundStyle(Theme.light).padding(.bottom, 8)
+            if waiting.isEmpty, session.freedBytes > 0 {
+                let size = PhotoText.sizeParts(session.freedBytes)
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text(size.number).type(.numeral(56)).foregroundStyle(Theme.text)
+                    Text(size.unit).fontWeight(.medium).type(.numeral(24)).foregroundStyle(Theme.text2)
+                }
+            } else {
+                Icon(.check, size: 52).foregroundStyle(Theme.light).padding(.bottom, 8)
+            }
             Text("\(session.scope.title) è a posto").type(.subheading).foregroundStyle(Theme.text)
             Text(result(waiting)).type(.secondary).foregroundStyle(Theme.text2)
             VStack(spacing: 10) {

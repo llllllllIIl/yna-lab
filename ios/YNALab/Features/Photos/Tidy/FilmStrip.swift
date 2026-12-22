@@ -19,7 +19,7 @@ struct FilmStrip: View {
                         .transition(.opacity)
                 }
             }
-            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: session.deck)
+            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86), value: session.current?.id)
         }
         .frame(height: Self.height)
         .clipped()
