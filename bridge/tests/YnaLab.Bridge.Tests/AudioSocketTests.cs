@@ -229,4 +229,29 @@ public class AudioSocketTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("Non riesco a catturare l'audio del PC.", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
     }
+
+    [Fact]
+    public async Task A_phone_that_stops_taking_the_mp3_is_let_go()
+    {
+        using var pc = new Pc();
+        using var client = pc.App.CreateAuthorizedClient();
+        var asked = client.GetAsync("/audio/stream.mp3", HttpCompletionOption.ResponseHeadersRead);
+        await AudioRig.EventuallyAsync(() => pc.Audio.IsStreaming);
+        pc.Time.Advance(TimeSpan.FromSeconds(1)); // the server of the tests answers with the first bytes
+        using var response = await asked.WaitAsync(AudioRig.Patience);
+        var body = await response.Content.ReadAsStreamAsync();
+        var second = new byte[44100 * 8]; // the encoder of the tests gives back what it gets
+        for (var i = 0; i < 8; i++)
+        {
+            pc.Time.Advance(TimeSpan.FromSeconds(5)); // one second of silence fills any pause
+            await body.ReadExactlyAsync(second).AsTask().WaitAsync(AudioRig.Patience);
+        }
+        Assert.True(pc.Audio.IsStreaming);
+
+        await AudioRig.EventuallyAsync(() =>
+        {
+            pc.Time.Advance(TimeSpan.FromSeconds(5));
+            return !pc.Audio.IsStreaming;
+        });
+    }
 }

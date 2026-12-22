@@ -6,6 +6,9 @@ namespace YnaLab.Bridge.Audio;
 /// <summary>The sound of the PC on the phone (docs/api.md, "Audio streaming").</summary>
 public static class AudioModule
 {
+    /// <summary>The sound never pauses: a phone that takes none of it for this long was suspended, and must not keep the PC awake.</summary>
+    private static readonly TimeSpan StuckAfter = TimeSpan.FromSeconds(30);
+
     public sealed record EqRequest(float[]? GainsDb, string? Preset);
 
     public static void AddAudio(this IServiceCollection services)
@@ -20,10 +23,11 @@ public static class AudioModule
 
     public static void MapAudio(this WebApplication app)
     {
-        app.MapGet("/audio/stream.mp3", async (HttpContext ctx, AudioBroadcaster audio) =>
+        app.MapGet("/audio/stream.mp3", async (HttpContext ctx, AudioBroadcaster audio, TimeProvider time) =>
         {
+            using var stuck = new CancellationTokenSource(Timeout.InfiniteTimeSpan, time);
             // Without the second one the bridge would play on for half a minute before it closes.
-            using var over = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, app.Lifetime.ApplicationStopping);
+            using var over = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, app.Lifetime.ApplicationStopping, stuck.Token);
             var ct = over.Token;
             AudioListener listener;
             try
@@ -47,8 +51,10 @@ public static class AudioModule
                 {
                     await foreach (var piece in listener.ReadAsync(ct))
                     {
+                        stuck.CancelAfter(StuckAfter);
                         await ctx.Response.Body.WriteAsync(piece.Packet.Payload, ct);
                         await ctx.Response.Body.FlushAsync(ct);
+                        stuck.CancelAfter(Timeout.InfiniteTimeSpan);
                     }
                 }
                 catch (OperationCanceledException) { }
