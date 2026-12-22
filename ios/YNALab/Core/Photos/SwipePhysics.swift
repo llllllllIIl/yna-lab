@@ -56,6 +56,13 @@ enum SwipePhysics {
         return x < 0 ? -pulled : pulled
     }
 
+    /// How far the finger is when a card that cannot be decided is seen at `x`.
+    static func unbanded(_ x: CGFloat, limit: CGFloat) -> CGFloat {
+        let seen = min(abs(x), limit * 0.99)
+        let pulled = limit / 0.55 * (1 / (1 - seen / limit) - 1)
+        return x < 0 ? -pulled : pulled
+    }
+
     /// How far sideways a card must go to be entirely off the screen, light included.
     static func offscreenX(angle: Double, card: CGSize, screenWidth: CGFloat) -> CGFloat {
         screenWidth / 2 + card.width / 2 * CGFloat(abs(cos(angle))) + card.height / 2 * CGFloat(abs(sin(angle))) + 44
