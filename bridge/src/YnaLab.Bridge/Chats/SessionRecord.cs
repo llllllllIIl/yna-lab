@@ -12,8 +12,8 @@ internal enum RecordKind
     Person,
     /// <summary>A message from another chat.</summary>
     Note,
-    /// <summary>A note that waits in the queue of a chat that is busy.</summary>
-    QueuedNote,
+    /// <summary>A message or a note that reached a busy chat and waits for its turn.</summary>
+    Enqueued,
     /// <summary>Something else that makes Claude work: a finished background task, a sub-agent's report.</summary>
     Trigger,
     Claude,
@@ -51,6 +51,7 @@ internal sealed class SessionRecord
     /// <summary>One answer of Claude is written as several records with the same reply id.</summary>
     public string? ReplyId { get; set; }
 
+    public string? Model { get; set; }
     public string? StopReason { get; set; }
     public string? Error { get; set; }
     public List<ToolUse> Tools { get; } = [];

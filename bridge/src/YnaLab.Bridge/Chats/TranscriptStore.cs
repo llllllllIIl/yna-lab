@@ -1,4 +1,4 @@
-using System.Text.Json;
+using YnaLab.Bridge.Common;
 
 namespace YnaLab.Bridge.Chats;
 
@@ -10,36 +10,12 @@ internal sealed class TranscriptStore(string folder, ILogger log)
 
     private sealed record Saved(int Version, Transcript Transcript);
 
-    public Transcript? Load(string chatId)
-    {
-        try
-        {
-            using var file = File.OpenRead(PathOf(chatId));
-            return JsonSerializer.Deserialize<Saved>(file) is { Version: Version, Transcript: { } transcript } && transcript.Id == chatId ? transcript : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
-        catch (Exception e) when (e is JsonException or NotSupportedException or InvalidOperationException)
-        {
-            log.LogWarning("The saved index of a chat is damaged and will be rebuilt: {Reason}", e.GetType().Name);
-            return null;
-        }
-    }
+    public Transcript? Load(string chatId) =>
+        SavedJson.Read<Saved>(PathOf(chatId), log) is { Version: Version, Transcript: { } chat } && chat.Id == chatId ? chat : null;
 
-    public void Save(Transcript transcript)
+    public void Save(Transcript chat)
     {
-        byte[] json;
-        lock (transcript.Gate) json = JsonSerializer.SerializeToUtf8Bytes(new Saved(Version, transcript));
-        try
-        {
-            Directory.CreateDirectory(folder);
-            var path = PathOf(transcript.Id);
-            File.WriteAllBytes(path + ".tmp", json);
-            File.Move(path + ".tmp", path, overwrite: true);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            log.LogWarning("The index of a chat could not be saved: {Reason}", e.Message);
-        }
+        lock (chat.Gate) SavedJson.Write(PathOf(chat.Id), new Saved(Version, chat), log);
     }
 
     /// <summary>Forgets the chats that Claude Code has deleted: their words must not stay behind here.</summary>

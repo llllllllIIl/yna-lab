@@ -11,7 +11,7 @@ namespace YnaLab.Bridge.Chats;
 /// </summary>
 internal static partial class SessionLine
 {
-    private const string InterruptedMark = "[Request interrupted by user";
+    private const string InterruptedMark = "[Request interrupted by user", ProgramItself = "<synthetic>";
 
     private static readonly FrozenSet<string> NotNeeded = new[]
     {
@@ -90,6 +90,11 @@ internal static partial class SessionLine
 
             case "assistant":
                 ReadContent(MessageContent(message, ref messageStart, record), offset: record.Offset + messageStart, record, isPerson: false);
+                if (record.Model == ProgramItself && !apiError)
+                {
+                    record.Text = "";
+                    return;
+                }
                 record.Kind = RecordKind.Claude;
                 if (apiError) record.Text = Failures.Sentence(record.Error ??= "unknown");
                 else record.Error = null;
@@ -100,10 +105,10 @@ internal static partial class SessionLine
                 break;
 
             case "queue-operation":
-                if (operation == "enqueue" && content.IndexOf("<cross-session-message"u8) >= 0)
+                if (operation == "enqueue" && Json.Text(content) is { Length: > 0 } words)
                 {
-                    record.Kind = RecordKind.QueuedNote;
-                    record.Text = Json.Text(content) ?? "";
+                    record.Kind = RecordKind.Enqueued;
+                    record.Text = words;
                 }
                 break;
 
@@ -133,6 +138,7 @@ internal static partial class SessionLine
         while (fields.Next())
         {
             if (fields.Name.SequenceEqual("id"u8)) record.ReplyId = Json.Text(fields.Value);
+            else if (fields.Name.SequenceEqual("model"u8)) record.Model = Json.Text(fields.Value);
             else if (fields.Name.SequenceEqual("stop_reason"u8)) record.StopReason = Json.Text(fields.Value);
             else if (fields.Name.SequenceEqual("content"u8)) { content = fields.Value; at = start + fields.ValueStart; }
         }
@@ -272,7 +278,9 @@ internal static partial class SessionLine
         {
             if (!fields.Name.SequenceEqual("data"u8) || !Json.IsString(fields.Value)) continue;
             var data = fields.Value[1..^1];
-            record.Pictures.Add(new InlinePicture(offset + fields.ValueStart + 1, data.Length, PictureSize.OfBase64(data)));
+            // Base64 never needs a backslash: with one, the bytes in the file would not be the picture.
+            var size = data.Contains((byte)'\\') ? default : PictureSize.OfBase64(data);
+            record.Pictures.Add(new InlinePicture(offset + fields.ValueStart + 1, data.Length, size));
         }
     }
 

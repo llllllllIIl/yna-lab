@@ -52,7 +52,7 @@ internal sealed class Turn
 
 internal sealed record OpenTool(string Id, string Activity, DateTimeOffset At, ChatQuestion? Question);
 
-internal sealed record QueuedNote(long Offset, string Text);
+internal sealed record QueuedText(long Offset, string Text);
 
 /// <summary>
 /// What the bridge remembers of one session file, built by adding its records in order. It is saved as JSON,
@@ -62,7 +62,7 @@ internal sealed class Transcript
 {
     public const string User = "user", Claude = "claude", Note = "note";
     public const int TextsKept = 300, TextKept = 4000;
-    private const int ClosingKept = 400, SeenPicturesPerMessage = 6, QueuedNotesKept = 8;
+    private const int TitleLength = 80, ClosingKept = 400, SeenPicturesPerMessage = 6, QueueKept = 8;
     public static readonly TimeSpan LongTurn = TimeSpan.FromSeconds(20);
 
     [JsonIgnore] public Lock Gate { get; } = new();
@@ -84,6 +84,9 @@ internal sealed class Transcript
     public string? CustomTitle { get; set; }
     public string? AgentName { get; set; }
     public string? AiTitle { get; set; }
+
+    /// <summary>How the chat begins: its title until Claude finds one.</summary>
+    public string? FirstWords { get; set; }
     public string? Folder { get; set; }
     public string? FirstEntrypoint { get; set; }
     public string? PermissionMode { get; set; }
@@ -95,7 +98,9 @@ internal sealed class Transcript
     public TurnEnd? LastEnd { get; set; }
     public long LastClaudeOffset { get; set; } = -1;
     public List<OpenTool> OpenTools { get; init; } = [];
-    public List<QueuedNote> QueuedNotes { get; init; } = [];
+
+    /// <summary>The last texts that entered the queue of the chat, to know that a reply arrived even before Claude reads it.</summary>
+    public List<QueuedText> Queue { get; init; } = [];
 
     /// <summary>Pictures already shown or seen that wait for Claude's next message, where they will appear.</summary>
     public List<Picture> Waiting { get; init; } = [];
@@ -106,6 +111,7 @@ internal sealed class Transcript
     public int UnknownRecords { get; set; }
     public int UnreadableLines { get; set; }
 
+    [JsonIgnore] public string? Title => CustomTitle ?? AgentName ?? AiTitle ?? FirstWords;
     [JsonIgnore] public bool IsWorking => Turn is { End: null };
     [JsonIgnore] public ChatQuestion? OpenQuestion => OpenTools.FindLast(t => t.Question is not null)?.Question;
 
@@ -119,9 +125,9 @@ internal sealed class Transcript
             case RecordKind.AgentName: AgentName = record.Text; return;
             case RecordKind.AiTitle: AiTitle = record.Text; return;
             case RecordKind.Relocated: Folder = record.Cwd ?? Folder; return;
-            case RecordKind.QueuedNote:
-                QueuedNotes.Add(new QueuedNote(record.Offset, record.Text));
-                if (QueuedNotes.Count > QueuedNotesKept) QueuedNotes.RemoveAt(0);
+            case RecordKind.Enqueued:
+                Queue.Add(new QueuedText(record.Offset, Words.Cut(record.Text, TextKept)));
+                if (Queue.Count > QueueKept) Queue.RemoveAt(0);
                 return;
         }
 
@@ -136,7 +142,6 @@ internal sealed class Transcript
         {
             case RecordKind.Person:
                 Begin(record, at);
-                LastPersonId = record.Id;
                 AddEntry(record, User, at, Number(record.Pictures, PictureOrigin.Person));
                 break;
             case RecordKind.Note:
@@ -230,6 +235,8 @@ internal sealed class Transcript
 
     private void AddEntry(SessionRecord record, string role, DateTimeOffset at, IReadOnlyList<Picture> pictures)
     {
+        if (record.Text.Length > 0 && (FirstWords is null || (role == User && LastPersonId is null))) FirstWords = Words.Preview(record.Text, TitleLength);
+        if (role == User) LastPersonId = record.Id;
         Entries.Add(new Entry
         {
             Id = record.Id,

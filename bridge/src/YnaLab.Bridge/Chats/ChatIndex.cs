@@ -10,7 +10,7 @@ namespace YnaLab.Bridge.Chats;
 internal sealed class ChatIndex
 {
     private const int TailBytes = 64;
-    private static readonly TimeSpan SaveEvery = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan SaveEvery = TimeSpan.FromSeconds(30), FirstReadingPatience = TimeSpan.FromSeconds(8);
 
     private readonly string _projectsDir;
     private readonly TranscriptStore _store;
@@ -36,6 +36,9 @@ internal sealed class ChatIndex
     public IEnumerable<Transcript> Chats => _chats.Values;
 
     public Transcript? Find(string id) => _chats.GetValueOrDefault(id);
+
+    /// <summary>For who asks while the first reading goes on: better a moment later than "it does not exist".</summary>
+    public Task WaitForFirstReadingAsync(CancellationToken ct) => IsComplete ? Task.CompletedTask : RefreshAsync(FirstReadingPatience, ct);
 
     /// <summary>Reads what is new. Callers take turns; whoever waits longer than <paramref name="patience"/> goes on with what is ready.</summary>
     public async Task RefreshAsync(TimeSpan? patience = null, CancellationToken ct = default)

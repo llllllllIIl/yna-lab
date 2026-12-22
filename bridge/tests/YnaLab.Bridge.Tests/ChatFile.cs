@@ -40,13 +40,21 @@ public sealed class ChatFile
 
     public void Line(JsonObject record) => Raw(record.ToJsonString(AsClaudeCode) + "\n");
 
-    public string Human(string text, bool withReminder = true)
+    /// <param name="id">The id chosen by the program that sent the message.</param>
+    public string Human(string text, bool withReminder = true, string? id = null)
     {
         var content = new JsonArray();
         if (withReminder) content.Add(TextBlock(Reminder));
         content.Add(TextBlock(text));
-        return Record("user", content, r => r["origin"] = new JsonObject { ["kind"] = "human" });
+        return Record("user", content, r =>
+        {
+            r["origin"] = new JsonObject { ["kind"] = "human" };
+            if (id is not null) r["uuid"] = id;
+        });
     }
+
+    /// <summary>What Claude Code writes as soon as a message or a note reaches a busy chat.</summary>
+    public void Enqueue(string text) => Line(new JsonObject { ["type"] = "queue-operation", ["operation"] = "enqueue", ["content"] = text });
 
     /// <summary>Typed while Claude was working.</summary>
     public string Queued(string text, string kind = "human") => Common(new JsonObject
@@ -104,6 +112,9 @@ public sealed class ChatFile
         r["error"] = error;
     });
 
+    /// <summary>A line that the program writes in Claude's place, to close a conversation left halfway.</summary>
+    public string Filler() => Assistant(new JsonArray(TextBlock("No response requested.")), "stop_sequence", more: r => r["message"]!["model"] = "<synthetic>");
+
     public string Interrupted() => Record("user", new JsonArray(TextBlock("[Request interrupted by user]")), _ => { });
 
     public string Record(string type, JsonNode content, Action<JsonObject> more) => Common(new JsonObject
@@ -131,7 +142,7 @@ public sealed class ChatFile
         record["isSidechain"] = false;
         more?.Invoke(record);
         Line(record);
-        return uuid;
+        return (string)record["uuid"]!;
     }
 
     public long Length => new FileInfo(Path).Length;

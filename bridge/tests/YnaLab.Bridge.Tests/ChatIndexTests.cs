@@ -17,7 +17,7 @@ public sealed class ChatIndexTests : IDisposable
     private ChatIndex NewIndex() =>
         new(new BridgeOptions { ClaudeProjectsDir = Projects, DataDir = _folder["data"] }, _time, NullLogger<ChatIndex>.Instance);
 
-    private static string?[] Texts(ChatIndex index, ChatFile file) => [.. index.Find(file.Id)!.Entries.Select(e => e.Text)];
+    private static IEnumerable<string?> Texts(ChatIndex index, ChatFile file) => index.Find(file.Id)!.Entries.Select(e => e.Text);
 
     [Fact]
     public async Task Only_what_was_added_is_read()

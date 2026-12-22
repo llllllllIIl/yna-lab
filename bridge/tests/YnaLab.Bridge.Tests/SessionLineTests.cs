@@ -154,6 +154,13 @@ public sealed class SessionLineTests : IDisposable
     }
 
     [Fact]
+    public void What_the_program_writes_in_claudes_place_is_not_claude()
+    {
+        _file.Filler();
+        Assert.Equal((RecordKind.Nothing, ""), (Last().Kind, Last().Text));
+    }
+
+    [Fact]
     public void Tools_become_plain_words_and_a_question_keeps_its_options()
     {
         Assert.Equal("Scrive il codice", Activity("Edit", new { file_path = @"C:\x\Program.cs" }));
