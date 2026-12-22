@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using YnaLab.Bridge.Chats;
 using YnaLab.Bridge.History;
 
 namespace YnaLab.Bridge.Chat;
@@ -15,12 +16,15 @@ public sealed class ChatGate
 /// WebSocket /ws/chat. Phone → bridge: user_message, stop, permission_response.
 /// Bridge → phone: started, assistant_text, tool_use, done, error, busy, permission_request.
 /// </summary>
-public sealed class ChatHub(
+internal sealed class ChatHub(
     IClaudeRunner runner,
     ChatGate gate,
     SessionRepository sessions,
+    ChatCatalog chats,
+    LiveSessions live,
     PermissionBroker broker,
     BridgeOptions options,
+    TimeProvider time,
     ILogger<ChatHub> log)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -116,17 +120,20 @@ public sealed class ChatHub(
                 : null;
 
             var workingDir = options.WorkspaceDir;
-            if (sessionId is not null && sessions.CwdOf(sessionId) is { } cwd && Directory.Exists(cwd)) workingDir = cwd;
+            if (sessionId is not null && await sessions.CwdOfAsync(sessionId, ct) is { } cwd && Directory.Exists(cwd)) workingDir = cwd;
 
             var mode = CallModes.Parse(StreamJsonParser.Str(request, "mode"));
             var screen = request.TryGetProperty("screen", out var sc) && sc.ValueKind == JsonValueKind.Number ? sc.GetInt32() : 0;
             var prompt = PromptBuilder.Build(text, agenda);
             if (mode == CallMode.Briefing)
             {
-                var recent = sessions.List(200).Select(s => sessions.Get(s.Id)).OfType<SessionDetail>();
-                prompt = BriefingContext.Build(recent, DateTimeOffset.Now) + "\n\n" + prompt;
+                var now = time.GetLocalNow();
+                var today = new DateTimeOffset(now.Date, now.Offset);
+                var yesterday = await sessions.BetweenAsync(today.AddDays(-1), today, BriefingContext.LinesPerChat, ct);
+                prompt = BriefingContext.Build(yesterday) + "\n\n" + prompt;
             }
-            var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen));
+            live.Refresh();
+            var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen), InCopy: sessionId is not null && chats.IsOpen(sessionId));
             using var attached = broker.Attach(req => connection.SendAsync(
                 new { type = "permission_request", id = req.Id, toolName = req.ToolName, summary = req.Summary }));
             await runner.RunAsync(run, ev => connection.SendAsync(ToMessage(ev)), ct);

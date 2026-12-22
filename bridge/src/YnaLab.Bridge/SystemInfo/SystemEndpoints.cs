@@ -27,19 +27,7 @@ public static class SystemEndpoints
 
     public static void MapSystem(this WebApplication app)
     {
-        app.MapGet("/status", (ISystemStats stats, IStreamingState streaming, ShutdownState shutdown) =>
-        {
-            var s = stats.Read();
-            return Results.Ok(new
-            {
-                hostname = PcName.Display,
-                cpu = s.CpuPercent,
-                ram = s.RamPercent,
-                gpu = s.GpuPercent,
-                streaming = streaming.IsStreaming,
-                shutdownAt = shutdown.At?.ToString("O"),
-            });
-        });
+        app.MapGet("/status", (PcState pc) => pc.Read());
 
         app.MapPost("/actions/lock", (ISystemActions a) => { a.Lock(); return Results.NoContent(); });
         app.MapPost("/actions/sleep", (SleepRequest sleep) => { sleep.Start(); return Results.Accepted(); });

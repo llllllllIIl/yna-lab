@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using YnaLab.Bridge.Chat;
 
 namespace YnaLab.Bridge.Tests;
@@ -137,7 +138,7 @@ public class ChatHubTests
         var dir = Path.Combine(app.Options.ClaudeProjectsDir, "C--progetto");
         Directory.CreateDirectory(dir);
         await File.WriteAllTextAsync(Path.Combine(dir, id + ".jsonl"),
-            JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = "ciao" }, timestamp = "2026-12-19T10:00:00Z" }));
+            JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = "ciao" }, timestamp = "2026-12-19T10:00:00Z" }) + "\n");
         await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
 
         await ws.SendAsync(new { type = "user_message", text = "continua", sessionId = id });
@@ -145,5 +146,36 @@ public class ChatHubTests
 
         Assert.Equal(cwd, runner.Runs.Single().WorkingDir);
         Assert.Equal(id, runner.Runs.Single().ResumeSessionId);
+        Assert.False(runner.Runs.Single().InCopy);
+    }
+
+    [Fact]
+    public async Task A_chat_open_on_the_pc_goes_on_in_a_copy()
+    {
+        using var lab = new ChatLab();
+        var chat = lab.ChatInRealFolder();
+        chat.Human("Ciao");
+        var window = lab.Open(chat, "idle");
+        await using var ws = await WsClient.ConnectAsync(lab.App, "/ws/chat");
+
+        await ws.SendAsync(new { type = "user_message", text = "continua", sessionId = chat.Id });
+        await ws.ReceiveTypeAsync("done");
+        window.Closes();
+        await ws.SendAsync(new { type = "user_message", text = "continua", sessionId = chat.Id });
+        await ws.ReceiveTypeAsync("done");
+
+        Assert.Equal([true, false], lab.Runner.Runs.Select(r => r.InCopy));
+        Assert.All(lab.Runner.Runs, r => Assert.Equal((chat.Id, chat.Cwd), (r.ResumeSessionId, r.WorkingDir)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_a_copy_leaves_the_file_of_the_session_alone(bool inCopy)
+    {
+        var runner = new ClaudeRunner(new BridgeOptions(), new McpSecret("s"), NullLogger<ClaudeRunner>.Instance);
+        var args = runner.BuildArgs(new ClaudeRun("p", "s1", @"C:\w", InCopy: inCopy)).ToList();
+        Assert.Equal("s1", args[args.IndexOf("--resume") + 1]);
+        Assert.Equal(inCopy, args.Contains("--fork-session"));
     }
 }

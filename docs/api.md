@@ -58,7 +58,7 @@ The bridge follows the session files that Claude Code writes on this PC (desktop
  "images":[{"id":"12","width":1600,"height":1000,"caption":"Versione 1"}]}
 ```
 
-`role` is `user`, `claude` or `note` (sent by another chat). `work` is present on the message that ends a long turn.
+`role` is `user`, `claude` or `note` (sent by another chat; a reply of the user sent as a note is `user`). `work` is present on the message that ends a long turn.
 
 | Route | Answer |
 |---|---|

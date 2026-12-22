@@ -14,12 +14,16 @@ namespace YnaLab.Bridge.Tests;
 /// <summary>Bridge hosted in memory, with its data in a throwaway folder.</summary>
 public sealed class TestApp : WebApplicationFactory<Program>
 {
-    public string Root { get; } = Path.Combine(Path.GetTempPath(), "ynalab-tests", Guid.NewGuid().ToString("N"));
+    public string Root { get; }
+    private readonly bool _isOwnRoot;
     private readonly Action<IServiceCollection>? _services;
     private readonly IPAddress _remoteIp;
 
-    public TestApp(Action<IServiceCollection>? services = null, IPAddress? remoteIp = null)
+    /// <param name="root">A folder that outlives this app, to try a restart.</param>
+    public TestApp(Action<IServiceCollection>? services = null, IPAddress? remoteIp = null, string? root = null)
     {
+        _isOwnRoot = root is null;
+        Root = root ?? Path.Combine(Path.GetTempPath(), "ynalab-tests", Guid.NewGuid().ToString("N"));
         _services = services;
         _remoteIp = remoteIp ?? IPAddress.Loopback;
         Directory.CreateDirectory(Root);
@@ -64,6 +68,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
+        if (!_isOwnRoot) return;
         try { Directory.Delete(Root, true); } catch { /* best effort */ }
     }
 

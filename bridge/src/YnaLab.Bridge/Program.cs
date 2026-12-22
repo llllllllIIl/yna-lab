@@ -57,9 +57,12 @@ builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTo
 builder.Services.AddSingleton<ScreenshotScales>();
 builder.Services.AddSingleton<PhoneFrameStore>();
 builder.Services.AddSingleton<ChatHub>();
-builder.Services.AddSingleton(sp => new SessionRepository(sp.GetRequiredService<BridgeOptions>().ClaudeProjectsDir));
+builder.Services.AddSingleton<SessionRepository>();
+builder.Services.AddSingleton<PcState>();
+builder.Services.TryAddSingleton<IPcState>(sp => sp.GetRequiredService<PcState>());
 builder.Services.AddEvents();
 builder.Services.AddChats();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.FollowChanges();
 builder.Services.AddVoices();
 builder.Services.AddCalls();
 builder.WebHost.UseUrls($"http://0.0.0.0:{startupOptions.Port}", $"http://[::]:{startupOptions.Port}");

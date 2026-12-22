@@ -5,7 +5,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Audio;
 using YnaLab.Bridge.Config;
-using YnaLab.Bridge.History;
 using YnaLab.Bridge.Media;
 
 namespace YnaLab.Bridge.Tests;
@@ -102,18 +101,6 @@ public class ReviewFixTests
         await emit.WaitAsync(TimeSpan.FromSeconds(2));
         cts.Cancel();
         try { await e.DisposeAsync(); } catch { }
-    }
-
-    [Fact]
-    public void Non_string_timestamp_does_not_break_history()
-    {
-        var lines = new[]
-        {
-            """{"type":"user","message":{"role":"user","content":"ciao"},"timestamp":null}""",
-            """{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"ok"}]},"timestamp":12345}""",
-        };
-        var d = SessionParser.Parse("abc", lines)!;
-        Assert.Equal(2, d.Messages.Count);
     }
 
     [Theory]

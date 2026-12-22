@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Chat;
 using YnaLab.Bridge.History;
 
@@ -22,49 +23,42 @@ public class BriefingTests
     }
 
     [Fact]
-    public void Context_lists_only_yesterdays_chats()
-    {
-        var sessions = new[]
-        {
-            Session("Ponte PC", Now.AddDays(-1).AddHours(-3), "Sistemiamo lo streaming", "Fatto, ora funziona"),
-            Session("Vecchia", Now.AddDays(-3), "roba vecchia"),
-            Session("Di oggi", Now.AddMinutes(-10), "roba di oggi"),
-        };
-
-        var text = BriefingContext.Build(sessions, Now);
-
-        Assert.Contains("Chat di ieri con Claude:", text);
-        Assert.Contains("Ponte PC", text);
-        Assert.Contains("Fatto, ora funziona", text);
-        Assert.DoesNotContain("Vecchia", text);
-        Assert.DoesNotContain("Di oggi", text);
-    }
-
-    [Fact]
     public void Without_chats_it_says_so()
     {
-        Assert.Equal("Ieri non ci sono state chat con Claude.", BriefingContext.Build([], Now));
+        Assert.Equal("Ieri non ci sono state chat con Claude.", BriefingContext.Build([]));
     }
 
     [Fact]
     public void Context_is_bounded()
     {
         var many = Enumerable.Range(0, 40).Select(i => Session($"Chat {i}", Now.AddDays(-1), new string('x', 2000))).ToArray();
-        Assert.True(BriefingContext.Build(many, Now).Length <= BriefingContext.MaxChars);
+        Assert.True(BriefingContext.Build(many).Length <= BriefingContext.MaxChars);
     }
 
     [Fact]
-    public async Task Briefing_call_adds_yesterdays_chats_to_the_prompt()
+    public async Task Briefing_call_tells_what_was_said_yesterday()
     {
         var runner = new FakeRunner();
-        using var app = new TestApp(s => s.AddSingleton<IClaudeRunner>(runner));
-        await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
+        using var app = new TestApp(s => s.AddSingleton<IClaudeRunner>(runner).AddSingleton<TimeProvider>(new FakeTimeProvider(Now)));
+        ChatFile Chat(DateTimeOffset at) => new(app.Options.ClaudeProjectsDir, start: at);
+        Chat(Now.AddDays(-3)).Human("roba vecchia");
+        Chat(Now.AddMinutes(-10)).Human("roba di oggi");
+        var acrossMidnight = Chat(Now.AddDays(-1).AddHours(-3));
+        acrossMidnight.Human("Sistemiamo lo streaming");
+        acrossMidnight.Claude("Fatto, ora funziona");
+        acrossMidnight.After(24 * 3600).Human("Ripreso stamattina");
 
-        await ws.SendAsync(new { type = "user_message", text = "Buongiorno", mode = "call-briefing" });
-        await ws.ReceiveTypeAsync("done");
+        await using (var ws = await WsClient.ConnectAsync(app, "/ws/chat"))
+        {
+            await ws.SendAsync(new { type = "user_message", text = "Buongiorno", mode = "call-briefing" });
+            await ws.ReceiveTypeAsync("done");
+        }
 
-        Assert.Equal(CallMode.Briefing, runner.Runs.Single().Mode);
-        Assert.Contains("Ieri non ci sono state chat con Claude.", runner.Runs.Single().Prompt);
+        var run = runner.Runs.Single();
+        Assert.Equal(CallMode.Briefing, run.Mode);
+        Assert.StartsWith("Chat di ieri con Claude:\n- Sistemiamo lo streaming\n  Utente: Sistemiamo lo streaming\n  Claude: Fatto, ora funziona\n\n", run.Prompt);
+        Assert.Contains("Buongiorno", run.Prompt);
+        foreach (var other in new[] { "vecchia", "oggi", "stamattina" }) Assert.DoesNotContain(other, run.Prompt);
     }
 
     [Fact]

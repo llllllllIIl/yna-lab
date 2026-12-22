@@ -62,7 +62,9 @@ public interface IChatCatalog
 }
 
 /// <summary>Why a reply could not be sent, in words for the user.</summary>
-public sealed class ReplyRefusedException(string message) : Exception(message);
+public class ReplyRefusedException(string message) : Exception(message);
+
+public sealed class ChatNotFoundException() : ReplyRefusedException("Questa chat non c'è più.");
 
 public sealed record ReplyTicket(string DeliveryId, string Via);
 
