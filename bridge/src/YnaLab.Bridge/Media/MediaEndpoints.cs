@@ -5,7 +5,11 @@ namespace YnaLab.Bridge.Media;
 public static class MediaEndpoints
 {
     public sealed record VolumeRequest(int Percent);
+    public sealed record SeekRequest(long PositionMs);
+    public sealed record OpenRequest(string? Query);
     public sealed record SettingsRequest(bool? AdMute);
+
+    private const long MaxPositionMs = 7L * 24 * 60 * 60 * 1000;
 
     private static readonly Dictionary<string, MediaCommand> Commands = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,8 +27,27 @@ public static class MediaEndpoints
         app.MapGet("/media", async (IMediaController media) =>
             await media.GetAsync() is { } state ? Results.Ok(state) : Results.NoContent());
 
-        app.MapGet("/media/artwork", async (IMediaController media) =>
-            await media.GetArtworkAsync() is { } art ? Results.File(art.Bytes, art.ContentType) : Results.NotFound());
+        app.MapGet("/media/artwork", async (string? id, HttpContext ctx, IMediaController media) =>
+        {
+            var art = await media.GetArtworkAsync(id);
+            // An id is always the same picture; without one the answer changes with the song.
+            ctx.Response.Headers.CacheControl = art is not null && id is not null ? "private, max-age=31536000, immutable" : "no-store";
+            return art is null ? Results.NotFound() : Results.File(art.Bytes, art.ContentType);
+        });
+
+        app.MapPost("/media/seek", async (SeekRequest req, IMediaController media) =>
+            await media.SeekAsync(TimeSpan.FromMilliseconds(Math.Clamp(req.PositionMs, 0, MaxPositionMs)))
+                ? Results.NoContent()
+                : Results.Conflict(new { error = "qui non si può andare avanti o indietro nel brano" }));
+
+        app.MapPost("/media/open", (OpenRequest req, IMusicLauncher launcher) =>
+        {
+            var query = req.Query?.Trim() ?? "";
+            if (!SpotifyLink.IsValid(query))
+                return Results.BadRequest(new { error = $"scrivi al massimo {SpotifyLink.MaxQueryLength} caratteri, senza andare a capo" });
+            launcher.Open(SpotifyLink.For(query, launcher.HasSpotifyApp));
+            return Results.NoContent();
+        });
 
         app.MapPost("/media/{command}", async (string command, IMediaController media) =>
         {

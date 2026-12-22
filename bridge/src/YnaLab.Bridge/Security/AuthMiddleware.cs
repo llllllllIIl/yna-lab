@@ -1,7 +1,11 @@
+using YnaLab.Bridge.Config;
+using YnaLab.Bridge.SystemInfo;
+
 namespace YnaLab.Bridge.Security;
 
 /// <summary>
-/// 403 for addresses outside the home network or Tailscale; 401 without a valid device token.
+/// 403 for addresses outside the home network or Tailscale; 401 without a valid device token; 503 while the
+/// settings cannot be read, because then nobody knows whether the token is valid.
 /// Public routes: /health, /pair, /pairing (the last one loopback only). /mcp guards itself.
 /// </summary>
 public sealed class AuthMiddleware(RequestDelegate next, TokenStore tokens)
@@ -10,8 +14,22 @@ public sealed class AuthMiddleware(RequestDelegate next, TokenStore tokens)
 
     public async Task InvokeAsync(HttpContext ctx)
     {
+        try
+        {
+            await CheckAsync(ctx);
+        }
+        catch (ConfigUnavailableException ex) when (!ctx.Response.HasStarted)
+        {
+            ctx.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            ctx.Response.Headers.RetryAfter = "2";
+            await ctx.Response.WriteAsJsonAsync(new { error = ex.Message });
+        }
+    }
+
+    private async Task CheckAsync(HttpContext ctx)
+    {
         var remote = ctx.Connection.RemoteIpAddress;
-        if (!NetworkGuard.IsAllowed(remote) || !HostGuard.IsAllowed(ctx.Request.Host))
+        if (!NetworkGuard.IsAllowed(remote) || !HostGuard.IsAllowed(ctx.Request.Host, PcName.Local))
         {
             ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
