@@ -59,6 +59,7 @@ public class CallSocketTests : IAsyncDisposable
         var (phone, claude) = await _app.CallAsync();
         await phone.SayAsync("Ciao");
         await phone.NextAsync("heard");
+        await claude.HearAsync();
         claude.Delta("Ha finito tutto. Adesso as");
         Assert.Equal("Ha finito tutto.", await phone.SentenceAsync());
         await phone.DisposeAsync();
@@ -352,6 +353,7 @@ public class CallSocketTests : IAsyncDisposable
         var (phone, claude) = await _app.CallAsync(voice: "F1");
         await phone.SayAsync("Come va?");
         await phone.NextAsync("heard");
+        await claude.HearAsync();
         claude.Delta("Va tutto bene. R");
         await phone.SentenceAsync();
         Assert.Equal("s1", Str(await phone.NextAsync("no_audio"), "id"));
