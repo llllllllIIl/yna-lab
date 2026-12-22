@@ -79,8 +79,8 @@ final class EventStream {
     }
 
     private func listen() async {
-        guard let url = connection.client.socketURL("/ws/events", [URLQueryItem(name: "since", value: String(lastSeq))]) else { return }
-        let socket = BridgeSocket(url: url)
+        guard let request = connection.client.socket("/ws/events", [URLQueryItem(name: "since", value: String(lastSeq))]) else { return }
+        let socket = BridgeSocket(request)
         self.socket = socket
         socket.connect()
         sendTopics()

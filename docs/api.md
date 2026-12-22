@@ -6,7 +6,7 @@ Base URL: `http://<PC address or Tailscale name>:8765`. JSON uses camelCase.
 
 - Only requests from the local network (10/8, 172.16/12, 192.168/16, 169.254/16), Tailscale (100.64/10, fd7a:115c:a1e0::/48) and the PC itself are accepted; anything else gets `403`.
 - The `Host` header must be an IP address, `localhost`, a single-label name, `<this PC's name>.local` or `*.ts.net` (DNS-rebinding protection).
-- Every route except `GET /health` and `POST /pair` needs the device token: `Authorization: Bearer <token>` or `?token=<token>` (for WebSockets and the audio stream). Missing or invalid token: `401 {"error":"non abbinato"}`. `503` when the bridge cannot read its own settings: try again, the pairing is still valid.
+- Every route except `GET /health` and `POST /pair` needs the device token: `Authorization: Bearer <token>`, also for WebSockets; `?token=<token>` for the players and the old app, that cannot send headers. Missing or invalid token: `401 {"error":"non abbinato"}`. `503` when the bridge cannot read its own settings: try again, the pairing is still valid.
 - New fields and messages can appear at any time: ignore the ones you do not know.
 
 ## Pairing

@@ -111,9 +111,12 @@ struct BridgeClient: Sendable {
 
     // MARK: Addresses
 
-    /// ws:// address with the token, for BridgeSocket.
-    func socketURL(_ path: String, _ query: [URLQueryItem] = []) -> URL? {
-        address.url(scheme: "ws", path, query + [URLQueryItem(name: "token", value: token ?? "")])
+    /// For BridgeSocket. The token travels in a header, never in the address.
+    func socket(_ path: String, _ query: [URLQueryItem] = []) -> URLRequest? {
+        guard let url = address.url(scheme: "ws", path, query) else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: Patience.command.rawValue)
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        return request
     }
 
     var mp3StreamURL: URL? { address.url("/audio/stream.mp3", [URLQueryItem(name: "token", value: token ?? "")]) }

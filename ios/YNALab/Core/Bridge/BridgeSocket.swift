@@ -29,9 +29,9 @@ final class BridgeSocket: @unchecked Sendable {
         return URLSession(configuration: c)
     }()
 
-    init(url: URL, maximumMessageSize: Int = 32 << 20, pingEvery: TimeInterval = 6) {
+    init(_ request: URLRequest, maximumMessageSize: Int = 32 << 20, pingEvery: TimeInterval = 6) {
         (messages, continuation) = AsyncThrowingStream.makeStream()
-        task = Self.session.webSocketTask(with: url)
+        task = Self.session.webSocketTask(with: request)
         task.maximumMessageSize = maximumMessageSize
         self.pingEvery = pingEvery
     }
