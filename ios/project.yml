@@ -32,7 +32,6 @@ targets:
         UIBackgroundModes: [audio]
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-          NSAllowsLocalNetworking: true
         NSLocalNetworkUsageDescription: YNA Lab si collega al programma sul tuo PC nella rete di casa.
         NSMicrophoneUsageDescription: Il microfono serve per parlare con Claude durante la chiamata.
         NSSpeechRecognitionUsageDescription: Il riconoscimento vocale trasforma quello che dici in testo per Claude.
