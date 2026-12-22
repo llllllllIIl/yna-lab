@@ -7,5 +7,7 @@ internal static class OwnNote
 
     public static string Sign(string text) => Signature + text;
 
-    public static string Strip(string text) => text.StartsWith(Signature, StringComparison.Ordinal) ? text[Signature.Length..] : text;
+    public static bool IsOwn(string? text) => text?.StartsWith(Signature, StringComparison.Ordinal) == true;
+
+    public static string Strip(string text) => IsOwn(text) ? text[Signature.Length..] : text;
 }

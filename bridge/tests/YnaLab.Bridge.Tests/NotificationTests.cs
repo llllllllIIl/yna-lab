@@ -409,6 +409,23 @@ public sealed class NotificationTests : IAsyncLifetime
         }
     }
 
+    /// <summary>A reply from the phone to an open chat arrives as a note, but it is the user who answered.</summary>
+    [Fact]
+    public async Task A_question_answered_from_the_phone_with_a_note_is_over()
+    {
+        var (file, session) = Working();
+        Finish(file, session, "Quale preferisci?");
+        await _lab.AfterAsync(5);
+        Assert.Single(await ListAsync());
+        file.Note("Ho finito la mia parte", "m1");
+        await _lab.LookAsync();
+        Assert.Single(await ListAsync()); // written by another Claude
+        file.Note(OwnNote.Sign("La seconda"), "m2");
+        await _lab.LookAsync();
+        Assert.Empty(await ListAsync());
+        Assert.Equal((false, "La seconda"), (_lab.Catalog.Find(file.Id)!.Unread, _lab.Catalog.Find(file.Id)!.LastUser));
+    }
+
     /// <summary>Claude Code begins a copy of a chat with the same lines, the same ids included.</summary>
     [Fact]
     public async Task A_copy_made_on_the_pc_does_not_tell_the_old_answer_again()

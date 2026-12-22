@@ -236,7 +236,7 @@ internal sealed class Transcript
     private void AddEntry(SessionRecord record, string role, DateTimeOffset at, IReadOnlyList<Picture> pictures)
     {
         if (record.Text.Length > 0 && (FirstWords is null || (role == User && LastPersonId is null))) FirstWords = Words.Preview(record.Text, TitleLength);
-        if (role == User) LastPersonId = record.Id;
+        if (role == User || OwnNote.IsOwn(record.Text)) LastPersonId = record.Id;
         Entries.Add(new Entry
         {
             Id = record.Id,

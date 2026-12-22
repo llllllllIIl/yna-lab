@@ -206,9 +206,12 @@ internal sealed class ChatCatalog(
     private static string? LastOf(Transcript chat, string role)
     {
         for (var i = chat.Entries.Count - 1; i >= 0; i--)
-            if (chat.Entries[i] is { Text.Length: > 0 } entry && entry.Role == role) return Words.Preview(entry.Text, PreviewLength);
+            if (chat.Entries[i] is { Text.Length: > 0 } entry && RoleOf(entry, entry.Text) == role) return Words.Preview(OwnNote.Strip(entry.Text), PreviewLength);
         return null;
     }
+
+    /// <summary>What the user sent from the phone to an open chat travels as a note, but the words are the user's.</summary>
+    private static string RoleOf(Entry entry, string text) => entry.Role == Transcript.Note && OwnNote.IsOwn(text) ? Transcript.User : entry.Role;
 
     /// <summary>The name of the folder. Claude works on a copy of a project in &lt;project&gt;\.claude\worktrees\&lt;invented name&gt;.</summary>
     private static string ProjectOf(string? folder)
@@ -229,7 +232,11 @@ internal sealed class ChatCatalog(
     private static List<ChatMessage> ToMessages(Transcript chat, List<(Entry Entry, string? Text)> entries)
     {
         using var file = new TranscriptTexts(chat);
-        return [.. entries.Select(e => new ChatMessage(e.Entry.Id, e.Entry.Role, OwnNote.Strip(e.Text ?? file.Read(e.Entry)), e.Entry.At, e.Entry.Work, ImagesOf(e.Entry)))];
+        return [.. entries.Select(e =>
+        {
+            var text = e.Text ?? file.Read(e.Entry);
+            return new ChatMessage(e.Entry.Id, RoleOf(e.Entry, text), OwnNote.Strip(text), e.Entry.At, e.Entry.Work, ImagesOf(e.Entry));
+        })];
     }
 
     /// <summary>What Claude shows on purpose; if it showed nothing, what it looked at.</summary>

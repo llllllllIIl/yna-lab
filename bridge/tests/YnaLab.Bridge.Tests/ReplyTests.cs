@@ -253,6 +253,27 @@ public sealed class ReplyTests : IDisposable
     }
 
     [Fact]
+    public async Task If_the_user_opens_the_chat_on_the_pc_during_that_wait_no_second_claude_is_started()
+    {
+        var file = await ClosedAsync();
+        var (first, _) = await SendAsync(file.Id, "Uno");
+        file.Human("Uno", id: first);
+        file.Claude("Fatto.");
+        var old = _lab.Claude.Started.Single();
+        old.Result();
+        await old.InputEnded.WaitAsync(TimeSpan.FromSeconds(10));
+
+        var clientId = Guid.NewGuid().ToString();
+        var sending = PostAsync(file.Id, "Due", clientId: clientId);
+        await UntilAsync(() => _lab.Get<ReplyLog>().Find(clientId) is not null);
+        _lab.Open(file, "idle");
+        old.Close();
+        Assert.Equal(HttpStatusCode.Conflict, (await sending).StatusCode);
+        Assert.Single(_lab.Claude.Started);
+        Assert.Null(_lab.Get<ReplyLog>().Find(clientId));
+    }
+
+    [Fact]
     public async Task The_same_message_is_never_sent_twice_not_even_after_a_restart()
     {
         using var folder = new TempFolder();
@@ -445,7 +466,7 @@ public sealed class ReplyTests : IDisposable
         Assert.Equal(copyId, (await DeliveryAsync()).GetProperty("chatId").GetString());
 
         var copy = new ChatFile(_lab.App.Options.ClaudeProjectsDir, copyId, file.Cwd, _lab.Time.GetUtcNow(), "sdk-cli");
-        copy.Raw(file.ReadAll());
+        copy.Raw(file.ReadAll().Replace("claude-desktop", "sdk-cli")); // still not one of the chats started by programs
         copy.Human("Vai con la seconda", id: id);
         copy.Claude("Fatto.");
         await _lab.LookAsync();
@@ -497,7 +518,7 @@ public sealed class ReplyTests : IDisposable
         Assert.Equal(["working", "answered"], await StatesAsync());
 
         var note = (await _lab.GetJsonAsync($"/chats/{file.Id}/messages")).GetProperty("messages")[2];
-        Assert.Equal(("note", "Vai con \"la seconda\"\ne poi basta"), (note.GetProperty("role").GetString(), note.GetProperty("text").GetString()));
+        Assert.Equal(("user", "Vai con \"la seconda\"\ne poi basta"), (note.GetProperty("role").GetString(), note.GetProperty("text").GetString()));
     }
 
     [Fact]
@@ -512,6 +533,27 @@ public sealed class ReplyTests : IDisposable
         file.Claude("Ho finito quello di prima.");
         await _lab.LookAsync();
         Assert.Empty(await StatesAsync()); // that was the answer to something else
+    }
+
+    [Fact]
+    public async Task A_note_of_somebody_else_proves_nothing()
+    {
+        var (file, _) = await OpenAsync();
+        HelperSays("""{"success":true,"msg_id":"m7"}""");
+        await SendAsync(file.Id);
+        Assert.Equal("sent", await StateAsync());
+        file.Note("Ho finito la mia parte", "m8");
+        var next = DeliveryAsync();
+        for (var i = 0; i < 20; i++)
+        {
+            await _lab.LookAsync();
+            await Task.Delay(5);
+        }
+        Assert.False(next.IsCompleted);
+        Assert.Equal("note", (await _lab.GetJsonAsync($"/chats/{file.Id}/messages")).GetProperty("messages")[2].GetProperty("role").GetString());
+        file.Note(OwnNote.Sign("Vai con la seconda"), "m7");
+        await _lab.LookAsync();
+        Assert.Equal(("delivered", null), ((await next).GetProperty("state").GetString(), (await next).GetProperty("text").GetString()));
     }
 
     [Fact]
