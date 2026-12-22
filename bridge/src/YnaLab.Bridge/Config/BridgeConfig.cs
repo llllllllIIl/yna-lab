@@ -10,6 +10,10 @@ public sealed class BridgeConfig
 
     public List<DeviceToken> Tokens { get; set; } = [];
     public bool AdMute { get; set; } = true;
+
+    /// <summary>The app muted for an ad and not heard again yet. Windows would keep it silent for ever, even if this program is killed.</summary>
+    public string? MutedApp { get; set; }
+
     public string? WorkspaceDir { get; set; }
     public float[]? EqGainsDb { get; set; }
     public string? EqPreset { get; set; }

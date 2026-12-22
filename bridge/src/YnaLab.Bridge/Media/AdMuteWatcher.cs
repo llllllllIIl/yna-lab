@@ -14,27 +14,24 @@ public sealed class AdMuteWatcher(IMediaController media, IVolumeController volu
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
     private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
-    private string? _mutedApp;
 
     public async Task TickAsync()
     {
         MediaState? state = null;
-        var enabled = config.Load().AdMute;
-        if (enabled)
+        var settings = config.Load();
+        if (settings.AdMute)
         {
             try { state = await media.GetAsync(); } catch { /* media session unavailable: treat as no ad */ }
         }
 
-        if (enabled && state is { IsAd: true, SourceApp: { } app })
+        if (state is { IsAd: true, SourceApp: { } app })
         {
-            if (_mutedApp is null)
-            {
-                volume.SetAppMuted(app, true);
-                _mutedApp = app;
-            }
+            if (settings.MutedApp == app) return;
+            Unmute(settings.MutedApp);
+            if (volume.SetAppMuted(app, true)) config.Update(c => c.MutedApp = app);
             return;
         }
-        Unmute();
+        Unmute(settings.MutedApp);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -58,15 +55,19 @@ public sealed class AdMuteWatcher(IMediaController media, IVolumeController volu
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
         await base.StopAsync(cancellationToken);
-        Unmute();
+        try { Unmute(config.Load().MutedApp); } catch (ConfigUnavailableException) { /* nothing was muted without the settings */ }
     }
 
     private void Wake() => _wake.Writer.TryWrite(true);
 
-    private void Unmute()
+    /// <summary>If the app is closed or Windows refuses, the next look tries again.</summary>
+    private void Unmute(string? app)
     {
-        if (_mutedApp is null) return;
-        try { volume.SetAppMuted(_mutedApp, false); } catch { }
-        _mutedApp = null;
+        if (app is null) return;
+        try
+        {
+            if (volume.SetAppMuted(app, false)) config.Update(c => c.MutedApp = null);
+        }
+        catch { /* no speakers now */ }
     }
 }

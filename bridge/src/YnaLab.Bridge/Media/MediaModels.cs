@@ -54,5 +54,7 @@ public interface IVolumeController
 {
     int GetMasterPercent();
     void SetMasterPercent(int percent);
-    void SetAppMuted(string appId, bool muted);
+
+    /// <summary>False when that app has no sound to mute: it is closed or has not played yet.</summary>
+    bool SetAppMuted(string appId, bool muted);
 }

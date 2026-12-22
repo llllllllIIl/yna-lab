@@ -37,7 +37,15 @@ public sealed class FakeVolume : IVolumeController
     public readonly List<(string App, bool Muted)> MuteCalls = [];
     public int GetMasterPercent() => Master;
     public void SetMasterPercent(int p) => Master = p;
-    public void SetAppMuted(string app, bool muted) => MuteCalls.Add((app, muted));
+    /// <summary>False: the app is closed, Windows has nothing to mute.</summary>
+    public bool AppIsOpen { get; set; } = true;
+    public Exception? Failure { get; set; }
+    public bool SetAppMuted(string app, bool muted)
+    {
+        if (Failure is not null) throw Failure;
+        if (AppIsOpen) MuteCalls.Add((app, muted));
+        return AppIsOpen;
+    }
 }
 
 public class MediaTests
@@ -107,6 +115,51 @@ public class MediaTests
         await watcher.StopAsync(CancellationToken.None);
 
         Assert.Equal(("Spotify.exe", false), volume.MuteCalls.Last());
+    }
+
+    [Fact]
+    public async Task An_app_that_cannot_be_unmuted_now_is_unmuted_later()
+    {
+        var media = new FakeMedia { State = Song("Advertisement", "") };
+        var volume = new FakeVolume();
+        var watcher = new AdMuteWatcher(media, volume, new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")));
+        await watcher.TickAsync();
+
+        media.State = Song("Midnight Drive", "Night Owls");
+        volume.Failure = new InvalidOperationException("no speakers");
+        await watcher.TickAsync();
+        (volume.Failure, volume.AppIsOpen) = (null, false);
+        await watcher.TickAsync();
+        volume.AppIsOpen = true;
+        await watcher.TickAsync();
+        await watcher.TickAsync();
+
+        Assert.Equal([("Spotify.exe", true), ("Spotify.exe", false)], volume.MuteCalls);
+    }
+
+    [Fact]
+    public async Task An_ad_whose_sound_starts_late_is_muted_when_it_does()
+    {
+        var volume = new FakeVolume { AppIsOpen = false };
+        var watcher = new AdMuteWatcher(new FakeMedia { State = Song("Advertisement", "") }, volume,
+            new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")));
+        await watcher.TickAsync();
+        volume.AppIsOpen = true;
+        await watcher.TickAsync();
+        Assert.Equal([("Spotify.exe", true)], volume.MuteCalls);
+    }
+
+    /// <summary>Windows remembers a muted app for ever: a bridge killed during an ad has to repair it when it starts again.</summary>
+    [Fact]
+    public async Task An_app_left_muted_by_a_bridge_that_was_killed_is_unmuted_by_the_next_one()
+    {
+        var file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json");
+        var volume = new FakeVolume();
+        await new AdMuteWatcher(new FakeMedia { State = Song("Advertisement", "") }, volume, new ConfigStore(file)).TickAsync();
+
+        await new AdMuteWatcher(new FakeMedia(), volume, new ConfigStore(file)).TickAsync();
+
+        Assert.Equal([("Spotify.exe", true), ("Spotify.exe", false)], volume.MuteCalls);
     }
 
     private static (TestApp App, FakeMedia Media, FakeVolume Volume) Create()
