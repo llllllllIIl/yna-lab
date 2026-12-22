@@ -1,70 +1,133 @@
 import SwiftUI
 
+/// The page of the PC: its monitors, how it is doing, and what can be done to it from the phone.
 struct PCView: View {
-    @State private var on = true
-    @State private var segment = 0
-    @State private var level = 0.7
+    @Environment(PCModel.self) private var pc
+    @Environment(Connection.self) private var connection
+    @Environment(Router.self) private var router
+    @Environment(\.isInFront) private var isInFront
+    @State private var front = 0
+    @State private var sheet: Sheet?
+
+    enum Sheet: Identifiable {
+        case shutdown, sleep, load(Load)
+
+        var id: String {
+            switch self {
+            case .shutdown: "shutdown"
+            case .sleep: "sleep"
+            case .load(let load): load.rawValue
+            }
+        }
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHeader("PC-Casa", status: "Acceso, risponde in 12 ms", light: .on) { IconKey(.settings, "Impostazioni") {} }
-                VStack(alignment: .leading, spacing: 18) {
-                    Tube(shape: RoundedRectangle(cornerRadius: 14, style: .continuous), width: 3.4).frame(height: 90)
-                    HStack {
-                        Segments([(0, "Schermo 1"), (1, "Schermo 2")], selection: $segment)
-                        Button {} label: { KeyLabel("Usa il PC", .expand) }.buttonStyle(.key(.lit, height: 44))
+        GeometryReader { space in
+            let height = space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom
+            ScrollViewReader { scroller in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionHeader(connection.pcName ?? "Il tuo PC", status: status, light: connection.isOnline ? .on : isLost ? .problem : .none) {
+                            IconKey(.settings, "Impostazioni del PC") { router.open(.settings(.connection)) }
+                        }
+                        .id("top")
+                        content(height, width: space.size.width - Theme.margin * 2)
+                            .padding(.horizontal, Theme.margin)
+                            .padding(.bottom, 24)
                     }
-                    HStack(spacing: 14) {
-                        gauge(0.34, "CPU")
-                        gauge(0.66, "RAM")
-                        gauge(nil, "GPU")
-                    }
-                    HStack(spacing: 10) {
-                        Button {} label: { StackedKeyLabel("Blocca", .lock) }.buttonStyle(.key(.normal, height: 64))
-                        Button {} label: { StackedKeyLabel("Sospendi", .moon) }.buttonStyle(.key(.chosen, height: 64))
-                        Button {} label: { StackedKeyLabel("Spegni…", .power, tint: nil) }.buttonStyle(.key(.quietRed, height: 64))
-                    }
-                    RowGroup {
-                        Toggle(isOn: $on) { Row("Audio sul telefono", glyph: .phoneSound, detail: "Senti il PC da qui") }.padding(.trailing, 14)
-                        NeonSlider(value: $level, name: "Volume").padding(.horizontal, 14)
-                        Row("Equalizzatore", glyph: .equalizer) { RowArrow(value: "Mio") }
-                    }
-                    .toggleStyle(.neon)
-                    Ruler(value: 0.41).frame(height: 26)
-                    HStack(spacing: 26) {
-                        TubeText(text: "ELIMINA", height: 30, tone: .red, spacing: 24)
-                        TubeText(text: "TIENI", height: 30, spacing: 24)
-                    }
-                    TubeText(text: "07:30", height: 90).frame(maxWidth: .infinity)
-                    Button {} label: { KeyLabel("Elimina 11 elementi", .trash) }.buttonStyle(.key(.red))
-                    Button {} label: { KeyLabel("Consenti") }.buttonStyle(.key(.lit, busy: true))
-                    Button {} label: { KeyLabel("Collega") }.buttonStyle(.key).disabled(true)
-                    HStack(spacing: 12) {
-                        AttentionMark(tone: .violet).frame(height: 40)
-                        SearchingRuler().frame(width: 80, height: 18)
-                        Tag("842 MB")
-                        Tag("Tieni", .check, isLit: true)
-                    }
-                    RunningLight()
-                    LoadingRows()
-                    TextField(text: .constant(""), prompt: .prompt("Scrivi un'altra risposta")) {}.fieldFrame(focused: true)
-                    EmptyNote(glyph: .chats, title: "Nessuna chat aperta", text: "Apri Claude sul PC oppure inizia da qui.", key: "Nuova chat")
                 }
-                .padding(.horizontal, Theme.margin)
+                .scrollBounceBehavior(.basedOnSize)
+                .onChange(of: router.topRequests) {
+                    if router.tab == .pc { withAnimation(Theme.Motion.panel) { scroller.scrollTo("top", anchor: .top) } }
+                }
             }
         }
         .page()
+        .task(id: isInFront) { if isInFront { await pc.follow() } }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .shutdown: ShutdownSheet()
+            case .sleep: SleepSheet()
+            case .load(let load): LoadSheet(load: load)
+            }
+        }
+        .onAppear(perform: showStep)
     }
 
-    private func gauge(_ value: Double?, _ name: String) -> some View {
-        ArcRuler(value: value, from: -132, to: 132, ticks: 44).frame(width: 104, height: 104)
-            .overlay { Text(value.map { "\(Int($0 * 100))%" } ?? "–").type(.numeral(31)).foregroundStyle(Theme.text) }
-            .overlay(alignment: .bottom) { Text(name).type(.note).foregroundStyle(Theme.text2) }
+    @ViewBuilder
+    private func content(_ height: CGFloat, width: CGFloat) -> some View {
+        let isThere = connection.isOnline || connection.state == .reconnecting
+        VStack(alignment: .leading, spacing: 0) {
+            if isThere, let date = pc.shutdownAt {
+                ShutdownPanel(date: date).padding(.bottom, 14)
+                    .transition(.opacity.combined(with: .offset(y: -12)))
+            }
+            // Always the same view, so that its light can go out and come back.
+            MonitorsView(front: $front, width: width, open: connection.isOnline ? { router.open(.screen($0)) } : nil)
+            switch connection.state {
+            case .online, .reconnecting: controls(height, width: width)
+            case .offline where !connection.localNetworkDenied: PCMissing()
+            default: PCStateCard().padding(.top, 20)
+            }
+        }
+        .animation(Theme.Motion.panel, value: pc.shutdownAt)
+        .onChange(of: pc.screens, initial: true) { _, screens in
+            if !screens.isEmpty, !screens.contains(where: { $0.index == front }) { front = screens[0].index }
+        }
     }
-}
 
-struct RemoteScreenView: View {
-    let screen: Int
-    var body: some View { Color.black.ignoresSafeArea() }
+    private func controls(_ height: CGFloat, width: CGFloat) -> some View {
+        // Shorter phones, and the row of the shutdown, take their room from the empty space.
+        let isTight = height < 850 || pc.shutdownAt != nil
+        let names = pc.screens.map { (value: $0.index, title: pc.screens.count > 2 ? "\($0.index + 1)" : "Schermo \($0.index + 1)") }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                if names.count > 1 {
+                    Segments(names, selection: $front).frame(width: (width * 0.56).rounded())
+                }
+                Button { router.open(.screen(front)) } label: { KeyLabel("Usa il PC", .expand) }
+                    .buttonStyle(.key(.lit, height: 44))
+            }
+            .padding(.top, 14)
+            LoadRow { sheet = .load($0) }
+                .padding(.top, isTight ? 16 : 24)
+            PCOrders { sheet = $0 }
+                .padding(.top, isTight ? 4 : 22)
+            PCSoundPanel(showsVolume: height >= 820 || height < 780)
+                .padding(.top, isTight ? 10 : 16)
+        }
+        .disabled(!connection.isOnline)
+    }
+
+    private var isLost: Bool {
+        if case .offline = connection.state { return true }
+        return false
+    }
+
+    private var status: String {
+        switch connection.state {
+        case .online: connection.latencyMs.map { "Acceso, risponde in \($0) ms" } ?? "Acceso"
+        case .reconnecting: "Lo cerco di nuovo…"
+        case .searching: "Lo cerco…"
+        case .offline: "Non risponde"
+        case .unpaired: "Nessun PC collegato"
+        case .needsRepair: "Va collegato di nuovo"
+        case .outdatedPC: "Il suo programma è da aggiornare"
+        }
+    }
+
+    /// The states that need a finger, for the automatic pictures.
+    private func showStep() {
+        switch LaunchOptions.step {
+        case "shutdown-sheet": sheet = .shutdown
+        case "sleep-sheet": sheet = .sleep
+        case "load-sheet":
+            Task {
+                try? await Task.sleep(for: .seconds(9))
+                sheet = .load(.cpu)
+            }
+        case "second-monitor": front = 1
+        default: break
+        }
+    }
 }

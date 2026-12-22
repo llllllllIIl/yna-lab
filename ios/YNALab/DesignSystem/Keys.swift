@@ -21,6 +21,8 @@ struct KeyStyle: ButtonStyle {
     var ink = Theme.text
     /// Working on it: a light runs along the bottom and further taps are ignored.
     var isBusy = false
+    /// The finger is on it, or has left: for the keys that go on while they are held.
+    var onPress: ((Bool) -> Void)?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -45,6 +47,7 @@ struct KeyStyle: ButtonStyle {
             .scaleEffect(pressed && !reduceMotion ? 0.97 : 1)
             .animation(Theme.Motion.press, value: pressed)
             .allowsHitTesting(!isBusy)
+            .onChange(of: pressed) { onPress?(pressed) }
     }
 
     private func fill(_ pressed: Bool) -> LinearGradient {
