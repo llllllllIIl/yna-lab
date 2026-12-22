@@ -41,6 +41,10 @@ jobs:
         if: (success() || failure()) && env.GESTURES != ''
         run: ios/Demo/gestures.sh "$SIM" ios/out/gestures "$([ "$GESTURES" = all ] || echo "$GESTURES")"
 
+      - name: Code for the iPhone
+        if: (success() || failure()) && env.IPHONE != ''
+        run: ios/Demo/device.sh ios/out
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
