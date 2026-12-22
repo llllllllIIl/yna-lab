@@ -17,6 +17,9 @@ struct RootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(cover == .ringing ? 3 : 1)
             }
+            if call.isActive, !call.isExpanded, let cover = router.cover, cover != .ringing {
+                CallChip().transition(.opacity).zIndex(1.5)
+            }
             if call.isActive, call.isExpanded {
                 CallScreen()
                     .transition(.move(edge: .bottom).combined(with: .opacity))

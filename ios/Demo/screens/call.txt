@@ -35,3 +35,4 @@ call-voice-page      | 4 | voices-missing | -open settings/voice
 call-voice-ready     | 4 | voices-ready | -open settings/voice
 call-voice-installing | 5 | voices-installing | -open settings/voice
 call-voice-failed    | 4 | voices-failed | -open settings/voice
+call-chip            | 5 | | -open call/pc -step chip

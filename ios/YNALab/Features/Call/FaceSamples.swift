@@ -6,11 +6,11 @@ import SwiftUI
 enum FaceSamples {
     static var isBoard: Bool { LaunchOptions.step?.hasPrefix("faces") == true }
 
-    /// The face drawn for the pretend PC, read from the project on the Mac that runs the simulator.
+    /// A face drawn like a photo, with the head inclined and light from one side, read from the project on the Mac that runs the simulator.
     static let photo: UIImage? = {
         guard let step = LaunchOptions.step, step.hasSuffix("-photo") else { return nil }
         let project = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../..").standardizedFileURL
-        return UIImage(contentsOfFile: project.appending(path: "Demo/media/content/volto.jpg").path)
+        return UIImage(contentsOfFile: project.appending(path: "Demo/media/content/volto-foto.jpg").path)
     }()
 
     struct Board: View {

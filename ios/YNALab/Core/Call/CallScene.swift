@@ -30,6 +30,8 @@ struct CallScene: Equatable {
         let needsButton: Bool
         let askedAt: Date
         let expiresAt: Date
+        /// What the user answered, before the PC confirms it: the buttons are already used.
+        var answer: Bool?
         /// How it ended; the card stays a few seconds more to say it.
         var outcome: Outcome?
     }

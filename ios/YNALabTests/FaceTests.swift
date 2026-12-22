@@ -177,7 +177,7 @@ final class VoiceTrailTests: XCTestCase {
 
 final class FaceFinderTests: XCTestCase {
     private var sample: CGImage? {
-        let path = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../Demo/media/content/volto.jpg").standardizedFileURL.path
+        let path = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../Demo/media/content/volto-foto.jpg").standardizedFileURL.path
         return UIImage(contentsOfFile: path)?.cgImage
     }
 

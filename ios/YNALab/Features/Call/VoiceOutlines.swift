@@ -1,7 +1,13 @@
-import Foundation
+import AVFoundation
 import Observation
 
-/// Outline of the catalog of voices, with the same names as the real one: deleted when module voice is merged.
+// Outlines of what module voice brings, with the same names: this file is deleted when it is merged.
+
+extension CallCenter {
+    var camera: AVCaptureSession? { nil }
+}
+
+/// The voices Claude can speak with.
 @MainActor
 @Observable
 final class VoiceCatalog {

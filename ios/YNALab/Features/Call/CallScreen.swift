@@ -77,7 +77,7 @@ struct CallScreen: View {
         var room = CallLayout.Room(width: space.size.width, top: top, bottom: space.size.height - keysBottom - keysHeight)
         if let card { room.card = cardHeight?.id == card.id ? cardHeight?.height ?? card.usualHeight : card.usualHeight }
         room.cardGap = gap
-        room.hasPicture = kind == .pc
+        room.hasPicture = kind == .pc || scene.sight == .camera
         room.isTyping = isTyping
         room.speech = CallCaptions.height(speech, scale: speechScale)
         room.heard = heardHeight
@@ -87,13 +87,15 @@ struct CallScreen: View {
         let motion: Animation = reduceMotion ? .easeOut(duration: 0.2) : Theme.Motion.card
 
         return ZStack(alignment: .top) {
-            floorLight(plan, kind: kind, top: top, width: space.size.width)
+            floorLight(plan, top: top, width: space.size.width)
             VStack(spacing: 0) {
                 CallHeader(kind: kind, scene: scene) { call.isExpanded = false }
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, headerTop)
                     .padding(.bottom, 6)
-                if kind == .pc {
+                if scene.sight == .camera {
+                    CameraPicture(session: call.camera, opening: isOpen ? 1 : 0).frame(height: plan.picture)
+                } else if kind == .pc {
                     CallPicture(screen: screen, isLost: FaceRing.Mood(scene) == .problem, opening: isOpen ? 1 : 0)
                         .frame(height: plan.picture)
                 }
@@ -105,7 +107,7 @@ struct CallScreen: View {
                         .transition(.opacity)
                 }
             }
-            if kind == .pc {
+            if kind == .pc, scene.sight != .camera {
                 sideKeys.padding(.top, top + plan.picture + 14)
             }
             VStack(spacing: gap) {
@@ -130,10 +132,11 @@ struct CallScreen: View {
     // MARK: Parts
 
     /// What the picture of the PC, or the ring, throws on the night behind.
-    private func floorLight(_ plan: CallLayout, kind: CallKind, top: CGFloat, width: CGFloat) -> some View {
+    private func floorLight(_ plan: CallLayout, top: CGFloat, width: CGFloat) -> some View {
         let ring = (plan.radius ?? 0) * 1.52
-        let size = kind == .pc ? CGSize(width: width * 1.6, height: 340) : CGSize(width: 500, height: 500)
-        let y = kind == .pc ? top + plan.picture : top + plan.ringTop + ring
+        let hasPicture = plan.picture > 0
+        let size = hasPicture ? CGSize(width: width * 1.6, height: 340) : CGSize(width: 500, height: 500)
+        let y = hasPicture ? top + plan.picture : top + plan.ringTop + ring
         return FloorLight(strength: 0.42)
             .frame(width: size.width, height: size.height)
             .position(x: width / 2, y: y)
@@ -237,6 +240,9 @@ struct CallScreen: View {
         case .conversation: sheet = .conversation
         case .declined: isPhoneDeclined = true
         case .reduced: call.isExpanded = false
+        case .covered:
+            router.open(.screen(0))
+            call.isExpanded = false
         case nil: break
         }
     }

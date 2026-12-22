@@ -4,7 +4,7 @@ import Foundation
 /// On an iPhone everything here answers nil.
 enum CallSamples {
     /// What the screen does by itself when it opens.
-    enum Start { case keyboard, chats, conversation, declined, reduced }
+    enum Start { case keyboard, chats, conversation, declined, reduced, covered }
 
     static var start: Start? {
         switch LaunchOptions.step {
@@ -13,6 +13,7 @@ enum CallSamples {
         case "conversation": .conversation
         case "phone-declined": .declined
         case "bar", "bar-thinking", "bar-muted": .reduced
+        case "chip": .covered
         default: nil
         }
     }
@@ -48,7 +49,7 @@ enum CallSamples {
             scene.state = .thinking
             scene.heard = "Cosa ha fatto la chat Rendering?"
             scene.caption = ""
-        case "working", "bar":
+        case "working", "bar", "chip":
             scene.state = .working("Lavora su Chrome")
         case "speaking", "speaking-photo", "chats-sheet":
             scene.state = .speaking

@@ -94,8 +94,12 @@ struct ApprovalCard: View {
     }
 
     @ViewBuilder private var answers: some View {
-        let allow = Button { answer(true) } label: { KeyLabel("Consenti") }.buttonStyle(.key(.lit, height: 48))
-        let deny = Button { answer(false) } label: { KeyLabel("Nega") }.buttonStyle(.key(.normal, height: 48))
+        // Already answered, with a finger or with the voice: the PC has not confirmed yet.
+        let given = approval.answer
+        let allow = Button { answer(true) } label: { KeyLabel("Consenti") }
+            .buttonStyle(.key(.lit, height: 48, busy: given == true)).disabled(given == false)
+        let deny = Button { answer(false) } label: { KeyLabel("Nega") }
+            .buttonStyle(.key(.normal, height: 48, busy: given == false)).disabled(given == true)
         if typeSize >= .xxxLarge {
             VStack(spacing: 10) {
                 allow
