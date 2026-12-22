@@ -61,12 +61,25 @@ public static class StreamJsonParser
 
 public static class ToolSummary
 {
+    /// <summary>
+    /// What the phone shows before a yes. For the tools listed here Of already says everything;
+    /// for any other (Write, Edit, WebFetch…) all the input fields follow the tool's name.
+    /// </summary>
+    public static string ForApproval(string toolName, JsonElement input)
+    {
+        if (input.ValueKind != JsonValueKind.Object || toolName is "Bash" or "PowerShell"
+            or "mcp__ynalab__click" or "mcp__ynalab__scroll" or "mcp__ynalab__key" or "mcp__ynalab__type_text")
+            return Of(toolName, input);
+        return string.Join("\n", input.EnumerateObject().Select(p => $"{p.Name}: {p.Value}").Prepend(toolName));
+    }
+
     /// <summary>The command for Bash, the file for file tools, otherwise the tool's name.</summary>
     public static string Of(string toolName, JsonElement input)
     {
+        // The MCP server also accepts numbers sent as strings ("640"), so they must be shown too.
         string Num(string name, string fallback = "0") =>
-            input.ValueKind == JsonValueKind.Object && input.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
-                ? v.GetRawText() : fallback;
+            input.ValueKind == JsonValueKind.Object && input.TryGetProperty(name, out var v) && v.ValueKind is JsonValueKind.Number or JsonValueKind.String
+                ? v.ToString() : fallback;
         string Button() => StreamJsonParser.Str(input, "button")?.ToLowerInvariant() switch
         {
             "right" => "destro",
@@ -76,14 +89,17 @@ public static class ToolSummary
         switch (toolName)
         {
             case "mcp__ynalab__click":
-                return $"Clic {Button()} a {Num("x")},{Num("y")} sullo schermo {Num("screen")}";
+                var count = Num("count", "1");
+                var times = count == "1" ? "" : $" x{count}";
+                return $"Clic {Button()}{times} a {Num("x")},{Num("y")} sullo schermo {Num("screen")}";
             case "mcp__ynalab__scroll":
                 return $"Scorrere di {Num("amount")} a {Num("x")},{Num("y")} sullo schermo {Num("screen")}";
             case "mcp__ynalab__key":
                 return $"Premere {StreamJsonParser.Str(input, "combo") ?? "?"}";
             case "mcp__ynalab__type_text":
-                var text = (StreamJsonParser.Str(input, "text") ?? "").ReplaceLineEndings(" ");
-                return $"Scrivere: «{(text.Length > 60 ? text[..60] + "…" : text)}»";
+                // A new line is typed as Enter, which can run a command: show it.
+                var text = (StreamJsonParser.Str(input, "text") ?? "").ReplaceLineEndings(" ⏎ ");
+                return $"Scrivere: «{text}»";
         }
 
         var detail = toolName switch

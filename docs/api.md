@@ -67,7 +67,8 @@ Bridge → phone:
 
 - One run at a time on the whole PC: another `user_message` during a run gets `busy`.
 - `permission_request`: show Allow/Deny. No answer within 120 s, or a dropped connection, means Deny.
-- Reading and searching files needs no permission; everything else goes through `permission_request`.
+- No permission needed: reading and searching files, the screenshots of a call, web search in the briefing, and what Claude Code itself lets through (read-only commands, rules in its settings on the PC). Everything else goes through `permission_request`.
+- The `summary` of a `permission_request` is never shortened. Tools without a sentence of their own (`Write`, `Edit`, `WebFetch`…) list every input field, one per line: `Write\nfile_path: C:\a.txt\ncontent: …`.
 
 ## Media (Windows media controls: Spotify app or Spotify in a browser)
 
@@ -124,5 +125,5 @@ Keys: `enter`, `backspace`, `tab`, `escape`, `delete`, arrows `up/down/left/righ
 ## Voice calls
 
 - Same `/ws/chat`, with `"mode":"call-pc"` or `"mode":"call-phone"` in `user_message`.
-- **call-pc:** short spoken answers; Claude looks at the PC screen on its own and asks permission to click, type, press keys or scroll. The `permission_request` summary says exactly what (e.g. `Clic sinistro a 640,360 sullo schermo 1`); the app reads it aloud and turns the spoken yes/no into `permission_response`.
+- **call-pc:** short spoken answers; Claude looks at the PC screen on its own and asks permission to click, type, press keys or scroll. The `permission_request` summary says exactly what (e.g. `Clic sinistro a 640,360 sullo schermo 1`); the app shows it, asks a short question aloud and turns the spoken yes/no into `permission_response`.
 - **call-phone:** Claude sees the latest iPhone picture and guides by voice. The app's screen-recording extension sends pictures with `POST /phone/frame` (`Content-Type: image/jpeg`, max 2 MB, `Authorization` header): `204` · `413` too large · `415` not JPEG. About 1 picture per second, ~800 px wide.

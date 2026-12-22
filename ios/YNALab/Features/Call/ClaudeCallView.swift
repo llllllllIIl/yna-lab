@@ -104,7 +104,13 @@ struct ClaudeCallView: View {
     private var statusLine: some View {
         Group {
             switch controller?.phase {
-            case .asking(_, let summary)?: Text("Claude chiede: \(summary) — rispondi «sì» o «no»").foregroundStyle(Theme.accent)
+            case .asking(_, let summary)?:
+                let request = Text("Claude chiede: \(summary) — rispondi «sì» o «no»").foregroundStyle(Theme.accent)
+                // A long command or text scrolls instead of being cut off.
+                ViewThatFits(in: .vertical) {
+                    request
+                    ScrollView { request }
+                }
             case .listening?: Text(listener.partial.isEmpty ? "Ti ascolto…" : listener.partial).foregroundStyle(Theme.text)
             default: Text(controller?.status ?? "Collego…").foregroundStyle(Theme.secondaryText)
             }

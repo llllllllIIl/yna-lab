@@ -16,18 +16,21 @@ public class ScreenReviewFixTests
     [Theory]
     [InlineData("mcp__ynalab__click", """{"x":640,"y":360,"button":"left","screen":1}""", "Clic sinistro a 640,360 sullo schermo 1")]
     [InlineData("mcp__ynalab__click", """{"x":5,"y":6}""", "Clic sinistro a 5,6 sullo schermo 0")]
+    [InlineData("mcp__ynalab__click", """{"x":5,"y":6,"count":2}""", "Clic sinistro x2 a 5,6 sullo schermo 0")]
+    [InlineData("mcp__ynalab__click", """{"x":"640","y":"360"}""", "Clic sinistro a 640,360 sullo schermo 0")]
     [InlineData("mcp__ynalab__key", """{"combo":"alt+f4"}""", "Premere alt+f4")]
     [InlineData("mcp__ynalab__type_text", """{"text":"ciao mondo"}""", "Scrivere: «ciao mondo»")]
+    [InlineData("mcp__ynalab__type_text", """{"text":"dir\nexit"}""", "Scrivere: «dir ⏎ exit»")]
     [InlineData("mcp__ynalab__scroll", """{"x":1,"y":2,"amount":-3}""", "Scorrere di -3 a 1,2 sullo schermo 0")]
     public void Approval_summary_says_what_claude_will_do(string tool, string input, string expected) =>
         Assert.Equal(expected, ToolSummary.Of(tool, Json(input)));
 
     [Fact]
-    public void Long_typed_text_is_shortened_in_the_summary()
+    public void Long_typed_text_is_shown_whole()
     {
-        var s = ToolSummary.Of("mcp__ynalab__type_text", Json($$"""{"text":"{{new string('a', 200)}}"}"""));
-        Assert.True(s.Length < 90);
-        Assert.EndsWith("…»", s);
+        var text = new string('a', 200) + " fine";
+        var s = ToolSummary.Of("mcp__ynalab__type_text", Json($$"""{"text":"{{text}}"}"""));
+        Assert.Equal($"Scrivere: «{text}»", s);
     }
 
     private static (TestApp App, FakeScreens Screens, FakeInjector Input) Create()
