@@ -2,6 +2,7 @@
 import asyncio
 import datetime
 import re
+import traceback
 import uuid
 
 from . import conversation, voices
@@ -45,9 +46,9 @@ class Call:
 
     # What reaches the phone.
 
-    def emit(self, kind, sound=None, repeat=True, **fields):
+    def emit(self, type, sound=None, /, repeat=True, **fields):
         self.seq += 1
-        entry = {"type": kind, "seq": self.seq, **fields}, sound
+        entry = {"type": type, "seq": self.seq, **fields}, sound
         if repeat:
             self.log.append(entry)
         if self.queue:
@@ -127,6 +128,9 @@ class Call:
             await conversation.answer(self, text)
         except Trouble as trouble:
             outcome, error = "error", str(trouble)
+        except Exception:  # a mistake in conversation.py: the phone must not wait for ever
+            traceback.print_exc()
+            outcome, error = "error", "unknown"
         self.emit("turn_end", outcome=outcome, error=error, text=TROUBLE.get(error))
         if self.farewell:
             self.end(self.farewell)

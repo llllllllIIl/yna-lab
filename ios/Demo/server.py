@@ -225,7 +225,7 @@ class App:
                 extra = "".join(f"{k}: {v}\r\n" for k, v in r.headers.items()) + ("Connection: close\r\n" if last else "")
                 endless = hasattr(r.body, "__aiter__")
                 length = "Connection: close\r\n" if endless else "" if r.status in (204, 304) else f"Content-Length: {len(r.body)}\r\n"
-                kind = "" if r.status in (204, 304) else f"Content-Type: {r.kind}\r\n"
+                kind = f"Content-Type: {r.kind}\r\n" if r.body else ""
                 writer.write(f"HTTP/1.1 {r.status} {REASONS.get(r.status, 'Status')}\r\n{kind}{length}{extra}\r\n".encode())
                 if endless:
                     try:
