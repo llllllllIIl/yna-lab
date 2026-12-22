@@ -49,7 +49,10 @@ public sealed class FfmpegEncoderFactory(BridgeOptions options, ILogger<FfmpegEn
             }
             _input = _process.StandardInput.BaseStream;
             var encoded = _process.StandardOutput.BaseStream;
-            new Thread(() => Read(encoded, output, log)) { IsBackground = true, Name = "ffmpeg-out" }.Start();
+            new Thread(() =>
+            {
+                using (encoded) Read(encoded, output, log);
+            }) { IsBackground = true, Name = "ffmpeg-out" }.Start();
             _process.ErrorDataReceived += (_, e) =>
             {
                 if (e.Data is { } line) log.LogWarning("ffmpeg: {Line}", line);
@@ -89,7 +92,9 @@ public sealed class FfmpegEncoderFactory(BridgeOptions options, ILogger<FfmpegEn
             // Killing it breaks the pipes, which frees a Write that is waiting; nobody needs its last bytes.
             try { _process.Kill(); }
             catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
-            _input.Dispose();
+            // What a broken Write has left in its buffer cannot be sent any more, but closing tries.
+            try { _input.Dispose(); }
+            catch (IOException) { }
             _process.Dispose();
         }
     }
