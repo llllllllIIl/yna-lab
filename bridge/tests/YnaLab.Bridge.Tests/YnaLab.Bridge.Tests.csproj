@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\YnaLab.Bridge\YnaLab.Bridge.csproj" />
+    <ProjectReference Include="..\FakeClaude\FakeClaude.csproj" />
   </ItemGroup>
 
   <ItemGroup>

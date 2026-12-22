@@ -104,11 +104,11 @@ public static class ClaudeLocator
 {
     /// <summary>
     /// Finds Claude Code without going through a shell: claude.exe on PATH or in ~/.local/bin,
-    /// otherwise node + the npm package's cli.js. Returns null if none exists.
+    /// otherwise node + the npm package's cli.js. Returns null if none exists, or if the configured path does not.
     /// </summary>
     public static (string Exe, string[] PrefixArgs)? Find(string configured, string? pathVar = null, string? home = null, string? appData = null)
     {
-        if (Path.IsPathRooted(configured) && File.Exists(configured)) return (configured, []);
+        if (Path.IsPathRooted(configured)) return File.Exists(configured) ? (configured, []) : null;
 
         pathVar ??= Environment.GetEnvironmentVariable("PATH") ?? "";
         home ??= Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

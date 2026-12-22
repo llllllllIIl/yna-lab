@@ -55,6 +55,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
                 WorkspaceDir = Path.Combine(Root, "workspace"),
                 ClaudeProjectsDir = Path.Combine(Root, "claude-projects"),
                 ClaudeSessionsDir = Path.Combine(Root, "claude-sessions"),
+                ClaudePath = Path.Combine(Root, "no-claude.exe"), // a test never starts the real one
             });
             s.AddSingleton<IStartupFilter>(new RemoteIpFilter(_remoteIp));
             _services?.Invoke(s);
