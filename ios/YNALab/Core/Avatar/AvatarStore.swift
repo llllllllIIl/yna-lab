@@ -38,7 +38,7 @@ final class AvatarStore {
         if let data = try? Data(contentsOf: Self.imageURL), let photo = UIImage(data: data) { image = photo }
         if let data = try? Data(contentsOf: Self.geometryURL) { geometry = try? JSONDecoder().decode(AvatarGeometry.self, from: data) }
         #if targetEnvironment(simulator)
-        if let sample = FaceSamples.photo { image = sample; geometry = nil }
+        if let sample = FaceSamples.photo { image = sample; geometry = FaceSamples.photoGeometry }
         #endif
         if let image, geometry?.needsUpdate ?? true { measureAgain(image) }
         TalkingFace.warmUp()

@@ -44,6 +44,7 @@ struct CallBar: View {
         .padding(.bottom, 8)
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .environment(\.isInFront, !call.isExpanded)
+        .accessibilityHidden(call.isExpanded)
         // The strip lives as long as the call, also under its screen: meanwhile the iPhone does not sleep.
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }

@@ -17,7 +17,7 @@ struct PhoneCard: View {
 
     @ViewBuilder private var content: some View {
         if scene.sight == .camera {
-            line(.camera, "Claude guarda con la fotocamera", tint: Theme.light) { stop { look(.none) } }
+            line(.camera, "Claude vede la fotocamera", tint: Theme.light) { stop { look(.none) } }
         } else if scene.isPhoneSeen {
             line(.iphone, "Claude vede il tuo iPhone", tint: Theme.light) {
                 stop {}
@@ -90,7 +90,7 @@ struct PhoneCard: View {
         HStack(spacing: 11) {
             Icon(glyph, size: 23).foregroundStyle(tint)
             Text(text).type(.key).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
             key()
         }
         .padding(.leading, 14)

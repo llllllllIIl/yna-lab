@@ -23,9 +23,20 @@ struct FacePoints: Equatable, Sendable {
     var problem: Problem? {
         if outerLips.count < 4 { return .noFace }
         if box.width < 140 { return .tooSmall }
+        if !isPlausible { return .noFace }
         if abs(yaw ?? 0) > 0.44 || isTurned { return .turned }
         if mouthOpening > 0.16 { return .mouthOpen }
         return nil
+    }
+
+    /// Sunglasses, a hand or a drawing can give points that do not make a face: better no face than a mouth on the forehead.
+    var isPlausible: Bool {
+        guard let mouth = Self.center(outerLips), let left = outerLips.map(\.x).min(), let right = outerLips.map(\.x).max() else { return false }
+        let width = (right - left) / box.width
+        guard (0.15...0.85).contains(width), box.insetBy(dx: -box.width * 0.1, dy: -box.height * 0.1).contains(mouth) else { return false }
+        guard let eyes = eyeCenters else { return true }
+        let distance = hypot(eyes.right.x - eyes.left.x, eyes.right.y - eyes.left.y) / box.width
+        return (0.2...0.8).contains(distance) && mouth.y > (eyes.left.y + eyes.right.y) / 2 + box.height * 0.1
     }
 
     /// The square of the photo to keep: the whole head, with a little air above the hair.

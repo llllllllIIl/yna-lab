@@ -22,7 +22,7 @@ struct CallChatsSheet: View {
                 }
                 LazyVStack(spacing: 0) {
                     ForEach(inbox.chats) { chat in
-                        if chat.id != inbox.chats.first?.id { Hairline().padding(.leading, 16) }
+                        if chat.id != inbox.chats.first?.id { Hairline().padding(.horizontal, 16) }
                         row(chat)
                     }
                 }

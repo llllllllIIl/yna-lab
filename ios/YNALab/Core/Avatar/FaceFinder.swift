@@ -26,7 +26,7 @@ enum FaceFinder {
 
     /// New measures for a picture already cut by an earlier version of the app; nil when the face is not found again.
     static func measure(_ picture: CGImage) -> AvatarGeometry? {
-        guard let points = points(in: picture) else { return nil }
+        guard let points = points(in: picture), points.isPlausible else { return nil }
         guard var geometry = points.geometry(in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height)) else { return nil }
         refine(&geometry, with: picture)
         return geometry
@@ -114,22 +114,27 @@ struct PixelGrid: Sendable {
     /// Looks for the darkest line near the lips: how far it is from the measured centre, and how much it dips in the middle.
     func lipLine(near g: AvatarGeometry) -> (shift: CGFloat, sag: CGFloat)? {
         let half = g.mouthWidth / 2, roll = g.roll ?? 0, sag = g.lipSag ?? 0
-        let reach = g.mouthWidth * 0.13, step = 0.5 / CGFloat(side)
+        let reach = g.mouthWidth * 0.17, step = 0.5 / CGFloat(side)
         guard half > 0.02 else { return nil }
         // For each column the height of the darkest point, compared with a parabola of the measured dip.
         var found: [(bend: CGFloat, height: CGFloat)] = []
         for i in -6...6 {
             let s = CGFloat(i) * 0.11
             let bend = 1 - s * s
-            var darkest: (value: CGFloat, height: CGFloat) = (.infinity, 0)
-            for v in stride(from: -reach, through: reach, by: step) {
+            let offsets = Array(stride(from: -reach, through: reach, by: step))
+            let column = offsets.map { v -> CGFloat in
                 let height = sag * bend + v, u = s * half
                 let x = g.mouthCenter.x + u * cos(roll) - height * sin(roll), y = g.mouthCenter.y + u * sin(roll) + height * cos(roll)
-                // Far from where it should be a point must be much darker to win.
-                let value = (brightness(x, y) + brightness(x, y + step) + brightness(x, y - step)) / 3 + 0.10 * abs(v) / reach
-                if value < darkest.value { darkest = (value, height) }
+                return (brightness(x, y) + brightness(x, y + step) + brightness(x, y - step)) / 3
             }
-            found.append((bend, darkest.height))
+            // Far from where it should be a point must be darker to win.
+            func cost(_ i: Int) -> CGFloat { column[i] + 0.06 * abs(offsets[i]) / reach }
+            guard let darkest = column.indices.min(by: { cost($0) < cost($1) }) else { continue }
+            // The line is some pixels thick: its middle.
+            var top = darkest, bottom = darkest
+            while top > 0, column[top - 1] < column[darkest] + 0.03 { top -= 1 }
+            while bottom < column.count - 1, column[bottom + 1] < column[darkest] + 0.03 { bottom += 1 }
+            found.append((bend, sag * bend + (offsets[top] + offsets[bottom]) / 2))
         }
         // The straight line height = shift + sag * bend that fits best, without the columns that found something else.
         guard let first = Self.fit(found) else { return nil }

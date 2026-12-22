@@ -32,13 +32,15 @@ struct CallLayout: Equatable {
     static let ringRatio: CGFloat = 3.04
     static let captionTop: CGFloat = 5
     private static let ringMargin: CGFloat = 8
+    /// Between the captions, or the picture, and what is below: the card, the field or the keys.
+    static let bottomMargin: CGFloat = 9
     private static let shortestPicture: CGFloat = 180
 
     init(_ room: Room) {
         let whole = room.hasPicture ? (room.width * 9 / 16).rounded() : 0
         let shortest = room.hasPicture ? min(whole, room.isTyping ? 150 : Self.shortestPicture) : 0
         let smallest = min(room.radius, 42)
-        let free = max(0, room.bottom - room.top - (room.card > 0 ? room.card + room.cardGap : 0))
+        let free = max(0, room.bottom - room.top - Self.bottomMargin - (room.card > 0 ? room.card + room.cardGap : 0))
 
         func ring(_ radius: CGFloat) -> CGFloat { radius * Self.ringRatio + Self.ringMargin }
         func captions(heard: Bool) -> CGFloat { Self.captionTop + room.speech + (heard ? room.heard + 4 : 0) }

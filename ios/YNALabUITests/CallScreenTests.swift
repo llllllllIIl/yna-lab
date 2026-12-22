@@ -37,12 +37,15 @@ final class CallScreenTests: XCTestCase {
     func testWriteInsteadOfSpeaking() {
         let app = openCall("listening")
         key(app, "Scrivi a Claude").tap()
-        let field = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN {49, 52} AND label CONTAINS 'Messaggio'")).firstMatch
+        XCTAssertTrue(key(app, "Torna ai tasti").waitForExistence(timeout: 5))
+        // A field that can grow is a text view for the system.
+        let field = app.textViews.firstMatch.exists ? app.textViews.firstMatch : app.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Come va il rendering?")
         picture("call-test-typing")
         key(app, "Invia").tap()
         XCTAssertTrue(key(app, "Torna ai tasti").exists)
+        XCTAssertFalse(key(app, "Invia").isEnabled)
         key(app, "Torna ai tasti").tap()
         XCTAssertTrue(key(app, "Riattacca").waitForExistence(timeout: 5))
     }
@@ -84,5 +87,20 @@ final class CallScreenTests: XCTestCase {
         XCTAssertTrue(key(app, "Consenti").isHittable && key(app, "Nega").isHittable)
         XCTAssertGreaterThanOrEqual(key(app, "Nega").frame.height, 44)
         key(app, "Consenti").tap()
+    }
+
+    /// The way to the remote screen: the call stays there as a small face, and a touch brings it back.
+    @MainActor
+    func testTheCallStaysOverTheRemoteScreen() {
+        let app = openCall("listening")
+        key(app, "Usa lo schermo del PC").tap()
+        let chip = key(app, "Torna alla chiamata")
+        XCTAssertTrue(chip.waitForExistence(timeout: 6))
+        let before = chip.frame
+        chip.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch)
+        picture("call-test-chip")
+        XCTAssertNotEqual(chip.frame, before)
+        chip.tap()
+        XCTAssertTrue(key(app, "Riduci la chiamata").waitForExistence(timeout: 5))
     }
 }

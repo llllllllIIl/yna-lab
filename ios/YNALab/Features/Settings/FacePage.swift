@@ -55,15 +55,14 @@ struct FacePage: View {
 
     private var status: String {
         if isLooking { return "Guardo la foto…" }
-        return avatar.image == nil ? "Adesso c’è il disegno. Scegli una foto e sarà lei a parlare." : "In chiamata parlo con questo volto."
+        return avatar.image == nil ? "Scegli una foto: sarà lei a parlare in chiamata." : "In chiamata parlo con questo volto."
     }
 
     private var keys: some View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                PhotosPicker(selection: $picked, matching: .images, photoLibrary: .shared()) {
-                    KeyLabel(avatar.image == nil ? "Scegli una foto" : "Cambia foto", .image)
-                }
+                let title = avatar.image == nil ? "Scegli una foto" : "Cambia foto"
+                PhotosPicker(selection: $picked, matching: .images, photoLibrary: .shared()) { KeyLabel(title, .image) }
                 .buttonStyle(.key(avatar.image == nil ? .lit : .normal))
                 .disabled(isLooking)
                 if avatar.image != nil {

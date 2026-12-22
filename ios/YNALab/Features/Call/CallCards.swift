@@ -202,7 +202,7 @@ struct DayCard: View {
                 Icon(.agenda, size: 20).foregroundStyle(Theme.light)
                 Text("La tua giornata").type(.key).foregroundStyle(Theme.text)
                 Spacer(minLength: 8)
-                if next.count > 3 { Text("altri \(next.count - 3)").type(.note).foregroundStyle(Theme.text2) }
+                if next.count > 3 { Text(next.count == 4 ? "e un altro" : "e altri \(next.count - 3)").type(.note).foregroundStyle(Theme.text2) }
             }
             .frame(minHeight: 40)
             if next.isEmpty {

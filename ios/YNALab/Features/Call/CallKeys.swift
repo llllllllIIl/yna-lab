@@ -52,14 +52,15 @@ struct CallField: View {
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            Button(action: close) { Icon(.hideKeyboard, size: 23).frame(width: 50, height: Self.height) }
-                .buttonStyle(KeyStyle(ink: Theme.light))
+            Button(action: close) { Icon(.keyboard, size: 23).frame(width: 50, height: Self.height) }
+                .buttonStyle(.key(.chosen))
                 .accessibilityLabel("Torna ai tasti")
             HStack(alignment: .bottom, spacing: 4) {
                 TextField(text: $text, prompt: .prompt("Scrivi a Claude"), axis: .vertical) { Text("Messaggio per Claude") }
                     .lineLimit(1...3)
                     .submitLabel(.send)
                     .focused($isFocused)
+                    .accessibilityLabel("Messaggio per Claude")
                     .padding(.vertical, 13)
                 sendKey
             }

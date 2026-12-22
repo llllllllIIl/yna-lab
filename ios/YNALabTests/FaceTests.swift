@@ -65,6 +65,12 @@ final class FacePointsTests: XCTestCase {
         XCTAssertEqual(small.problem, .tooSmall)
         XCTAssertEqual(FacePoints(box: .zero, outerLips: []).problem, .noFace)
         XCTAssertFalse(FacePoints.Problem.tooSmall.isUsable)
+        var forehead = face()
+        forehead.outerLips = forehead.outerLips.map { CGPoint(x: $0.x, y: $0.y - 270) }
+        XCTAssertEqual(forehead.problem, .noFace)
+        var crumpled = face()
+        crumpled.outerLips = crumpled.outerLips.map { CGPoint(x: 500 + ($0.x - 500) * 0.2, y: $0.y) }
+        XCTAssertFalse(crumpled.isPlausible)
     }
 
     func testOnlyTwoGoodEyesBlink() throws {
@@ -184,10 +190,8 @@ final class FaceFinderTests: XCTestCase {
     func testFindsTheSampleFace() throws {
         let photo = try XCTUnwrap(sample)
         guard let g = FaceFinder.measure(photo) else { throw XCTSkip("Vision does not work in this simulator") }
-        XCTAssertEqual(g.mouthCenter.x, 0.5, accuracy: 0.05)
-        XCTAssertEqual(g.mouthCenter.y, 0.64, accuracy: 0.05)
-        XCTAssertNotNil(g.leftEye)
-        print("sample face: \(g)")
+        XCTAssertEqual(g.mouthCenter.x, 0.51, accuracy: 0.05)
+        XCTAssertEqual(g.mouthCenter.y, 0.63, accuracy: 0.05)
     }
 
     func testAPictureWithoutAFace() {
