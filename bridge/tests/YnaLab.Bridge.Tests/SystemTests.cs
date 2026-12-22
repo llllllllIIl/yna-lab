@@ -113,6 +113,39 @@ public class SystemTests
         Assert.Null(actions.ShutdownSeconds);
     }
 
+    /// <summary>Zero minutes means now: a body without the number must not switch the PC off.</summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"minutes":30}""")]
+    public async Task Shutdown_without_a_time_is_refused(string body)
+    {
+        var (app, actions) = Create();
+        using var _app = app;
+        var res = await app.CreateAuthorizedClient()
+            .PostAsync("/actions/shutdown", new StringContent(body, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+        Assert.Null(actions.ShutdownSeconds);
+    }
+
+    [Fact]
+    public async Task Status_and_windows_agree_when_a_cancel_arrives_during_a_shutdown_request()
+    {
+        var actions = new SlowActions();
+        using var app = new TestApp(s => s.AddSingleton<ISystemActions>(actions));
+        var client = app.CreateAuthorizedClient();
+
+        var shutdown = client.PostAsJsonAsync("/actions/shutdown", new { delayMinutes = 5 });
+        await actions.Scheduled.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var cancel = client.PostAsync("/actions/cancel-shutdown", null);
+        await Task.WhenAny(cancel, Task.Delay(500));
+        actions.Answer.Set();
+        await Task.WhenAll(shutdown, cancel);
+
+        Assert.Null(actions.ShutdownSeconds);
+        var s = await client.GetFromJsonAsync<JsonElement>("/status");
+        Assert.Equal(JsonValueKind.Null, s.GetProperty("shutdownAt").ValueKind);
+    }
+
     [Fact]
     public async Task Cancel_shutdown_clears_shutdownAt()
     {
@@ -205,6 +238,19 @@ public class SystemTests
             Interlocked.Increment(ref Sleeps);
             Asleep.TrySetResult();
             WakeUp.Wait(TimeSpan.FromSeconds(30));
+        }
+    }
+
+    /// <summary>shutdown.exe has done its work but has not ended yet.</summary>
+    private sealed class SlowActions : FakeSystemActions, ISystemActions
+    {
+        public readonly TaskCompletionSource Scheduled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly ManualResetEventSlim Answer = new();
+        void ISystemActions.Shutdown(int delaySeconds)
+        {
+            Shutdown(delaySeconds);
+            Scheduled.TrySetResult();
+            Answer.Wait(TimeSpan.FromSeconds(30));
         }
     }
 
