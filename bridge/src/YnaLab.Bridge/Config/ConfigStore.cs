@@ -12,6 +12,7 @@ public sealed class BridgeConfig
     public string? WorkspaceDir { get; set; }
     public float[]? EqGainsDb { get; set; }
     public string? EqPreset { get; set; }
+    public NotificationSettings? Notifications { get; set; }
 }
 
 /// <summary>Reads and writes config.json; every change goes through <see cref="Update"/> under one lock.</summary>

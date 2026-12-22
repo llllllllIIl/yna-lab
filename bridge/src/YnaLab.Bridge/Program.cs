@@ -58,6 +58,7 @@ builder.Services.AddSingleton<ChatHub>();
 builder.Services.AddSingleton(sp => new SessionRepository(sp.GetRequiredService<BridgeOptions>().ClaudeProjectsDir));
 builder.Services.AddEvents();
 builder.Services.AddChats();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.FollowChanges();
 builder.Services.AddVoices();
 builder.Services.AddCalls();
 builder.WebHost.UseUrls($"http://0.0.0.0:{startupOptions.Port}", $"http://[::]:{startupOptions.Port}");
