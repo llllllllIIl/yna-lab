@@ -14,7 +14,7 @@ Every area of the contract is a file in pc/, with its own data and scenarios; st
 import asyncio
 import sys
 
-from pc import call, chats, events, media, screen, state, system, voices  # noqa: F401 (each one adds its routes)
+from pc import call, chats, events, media, screen, state, system, video, voices  # noqa: F401 (each one adds its routes)
 
 
 async def main(port):

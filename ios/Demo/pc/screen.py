@@ -1,4 +1,4 @@
-"""The two monitors, the remote control and the pictures sent by the iPhone."""
+"""The two monitors, the remote control of app 1.0 and the pictures sent by the iPhone. The new one is in video.py."""
 import asyncio
 
 from server import Refused, Response, file
@@ -13,12 +13,17 @@ MOST_FRAME = 2 << 20
 
 @area("screen")
 def screen():
-    return {"input": [], "taskManager": False}  # the window with the open programs, over monitor 1
+    """taskManager: the window with the open programs is over monitor 1. codec and state are for /ws/video."""
+    return {"input": [], "taskManager": False, "codec": "h264", "state": "ok"}
+
+
+def view(index):
+    """What the monitor shows, as the name of a file."""
+    return f"schermo-{index}" + ("-programmi" if index == 0 and live.screen["taskManager"] else "")
 
 
 def picture(index, width):
-    name = f"schermo-{index}" + ("-programmi" if index == 0 and live.screen["taskManager"] else "")
-    return file(scaled(name, width, 1920))
+    return file(scaled(view(index), width, 1920))
 
 
 @app.route("GET", "/screens")

@@ -12,7 +12,7 @@ from .state import app, area, elapsed, live, now, scenario
 
 ID, NAME, CODE, TOKEN = "5b1d6a3e-7c42-4f0b-9d18-2a6e0c94f7b1", "PC-Casa", "123456", "demo"
 OPEN = {"/health", "/pair", "/pairing", "/demo"}  # no token needed
-NEW = ("/network", "/chats", "/notifications", "/voices", "/diagnostics", "/ws/events", "/ws/call", "/ws/audio", "/media/seek", "/media/open")
+NEW = ("/network", "/chats", "/notifications", "/voices", "/diagnostics", "/ws/events", "/ws/call", "/ws/audio", "/ws/video", "/media/seek", "/media/open")
 LOCKED_FOR = 300  # seconds after five wrong codes
 MOST_LOG = 2 << 20
 
