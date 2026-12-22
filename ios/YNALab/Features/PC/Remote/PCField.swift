@@ -6,21 +6,25 @@ struct PCField: View {
     let hand: RemoteHand
     @Binding var isTyping: Bool
     @Environment(Dictation.self) private var dictation
+    @Environment(CallCenter.self) private var call
     /// What was in the field before speaking; nil when the microphone is not ours.
     @State private var before: String?
 
     var body: some View {
         HStack(spacing: 4) {
             KeyField(hand: hand, text: hand.text, isTyping: $isTyping)
-            Button(action: speak) {
-                Icon(.mic, size: 22)
-                    .foregroundStyle(before == nil ? Theme.light : Theme.core)
-                    .glow(radius: 6, opacity: before == nil ? 0 : 0.4 + 0.6 * dictation.level)
-                    .frame(width: 40, height: 44)
-                    .contentShape(Rectangle())
+            // During a call the microphone is already in use.
+            if !call.isActive {
+                Button(action: speak) {
+                    Icon(.mic, size: 22)
+                        .foregroundStyle(before == nil ? Theme.light : Theme.core)
+                        .glow(radius: 6, opacity: before == nil ? 0 : 0.4 + 0.6 * dictation.level)
+                        .frame(width: 40, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(before == nil ? "Detta" : "Ferma la dettatura")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(before == nil ? "Detta" : "Ferma la dettatura")
         }
         .padding(.trailing, -10)
         .fieldFrame(focused: isTyping || before != nil, height: ScreenLayout.rowHeight)

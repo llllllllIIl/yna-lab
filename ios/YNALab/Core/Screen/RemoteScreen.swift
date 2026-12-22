@@ -70,12 +70,15 @@ final class RemoteScreen {
         enter(.opening)
         hasPicture = false
         loop = Task { [weak self] in
-            var wait = 0.3
+            var wait = 0.3, refusals = 0
             while !Task.isCancelled {
                 guard let self else { return }
                 let didWork = await self.watch(screen)
                 if Task.isCancelled { return }
                 if case .refused = self.phase { return }
+                // Everything else on the PC answers, this page does not: trying for ever would not help.
+                refusals = didWork || !self.connection.isOnline ? 0 : refusals + 1
+                if refusals > 5 { return self.enter(.refused("Il programma sul PC non apre questa pagina. Aggiornalo, oppure chiudilo e riaprilo.")) }
                 if self.phase != .missing { self.enter(.lost) }
                 self.connection.report(BridgeError.offline)
                 wait = didWork ? 0.3 : min(wait * 1.7, 2.5)
