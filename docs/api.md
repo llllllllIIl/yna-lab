@@ -117,7 +117,7 @@ One connection is one call: a single Claude keeps running on the PC from the fir
 Phone → bridge:
 
 ```json
-{"type":"hello","v":2,"callId":"<guid>","mode":"pc","lastSeq":0,"voice":null,"context":Context}
+{"type":"hello","v":2,"callId":"<guid>","mode":"pc","lastSeq":0,"model":"smart","voice":null,"context":Context}
 {"type":"say","id":"<guid>","text":"Come va il rendering?","context":Context}
 {"type":"interrupt"}
 {"type":"permission_response","id":"…","allow":true}
@@ -126,10 +126,13 @@ Phone → bridge:
 {"type":"bye"}
 ```
 
+`error`: `not_authorized` (the permission is off on the phone), `not_found`, `invalid` or `failed`.
+
 - `hello` is the first message. The same `callId` within 60 s of a drop continues the call: the bridge repeats every message after `lastSeq`.
 - `mode`: `pc` (Claude sees and uses the PC), `phone` (Claude sees the iPhone and guides), `briefing` (the morning call: Claude speaks first).
+- `model`: `smart` (understands better) or `fast`. The bridge remembers the last choice and keeps that Claude warm while the phone is connected to `/ws/events`.
 - `voice`: a voice of `GET /voices`, or `null` when the phone speaks with its own.
-- `Context` (only what changed): `{"now":"2026-12-22T10:41:00+01:00","view":"pc","screen":0,"agenda":[{"id":"…","title":"Dentista","start":"2026-12-22T15:00","end":"2026-12-22T15:30","priority":false,"done":false}]}`. `view` is what the user is showing or watching: `pc`, `phone` or `none`.
+- `Context` (only what changed): `{"now":"2026-12-22T10:41:00+01:00","view":"pc","screen":0,"chat":null,"agenda":[{"id":"…","title":"Dentista","start":"2026-12-22T15:00","end":"2026-12-22T15:30","priority":false,"done":false}]}`. `view` is what the user is showing or watching: `pc` (that `screen`), `phone` (the iPhone's screen), `camera` (the iPhone's camera) or `none`; `chat` is the PC chat open on the phone, so that "tell it yes" has a clear target.
 - `interrupt`: the user started talking or pressed stop. A `say` during a turn interrupts it too.
 
 Bridge → phone (each with `seq`):
@@ -148,9 +151,10 @@ Bridge → phone (each with `seq`):
 {"type":"ended","seq":11,"text":"…"}
 ```
 
+- `heard`: the `say` arrived; the phone sends it again until then, the bridge ignores repetitions.
 - `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono). Sentences keep their order; the sounds too.
 - `activity.kind`: `screen`, `phone`, `chats`, `web`, `files`, `command`, `agenda`, `other`.
-- `permission_request`: `question` is written to be read aloud. `risk` is decided by the bridge: `high` needs the button, a spoken yes is not enough. No answer before `expiresAt` means no.
+- `permission_request`: `question` is written to be read aloud. `risk` is decided by the bridge: `high` needs the button, a spoken yes is not enough. No answer before `expiresAt` means no. With a PC voice the sound of the question arrives as an `audio` message whose `id` is the one in `sentence`.
 - `turn_end.outcome`: `done`, `interrupted` or `error`; `error` is `login`, `limit`, `network`, `missing` or `unknown`, with a sentence for the user in `text`.
 - `phone_request`: the phone does it and answers within 10 s, at most once per `id`:
 
@@ -164,6 +168,7 @@ Bridge → phone (each with `seq`):
 | `alarm_add` | `{"hour","minute","weekdays","label"}` | `{"id":"…"}` |
 | `alarm_set_enabled` | `{"id","enabled"}` | `{}` |
 | `alarm_delete` | `{"id"}` | `{}` |
+| `app_open` | `{"section":"claude"|"pc"|"agenda"|"alarms"|"music"|"photos"}` | `{}` |
 
 During a call Claude can, without asking: list, read and search the PC's chats, look at their pictures and at the screens, read files, search the web, read the agenda and the alarms. Everything else goes through `permission_request`.
 
@@ -258,8 +263,8 @@ Phone → bridge (text; `x`, `y` from 0 to 1 on the chosen screen):
 
 Keys: `enter`, `backspace`, `tab`, `escape`, `delete`, arrows `up/down/left/right`, `home`, `end`, `pageup`, `pagedown`, `space`, `f1`…`f12`, letters and digits, with `ctrl+`, `alt+`, `shift+`, `win+`. A held mouse button is released if the connection drops.
 
-## Voice calls
+## Voice calls of app 1.0 (the new app uses `/ws/call`)
 
 - Same `/ws/chat`, with `"mode":"call-pc"` or `"mode":"call-phone"` in `user_message`.
 - **call-pc:** short spoken answers; Claude looks at the PC screen on its own and asks permission to click, type, press keys or scroll. The `permission_request` summary says exactly what (e.g. `Clic sinistro a 640,360 sullo schermo 1`); the app reads it aloud and turns the spoken yes/no into `permission_response`.
-- **call-phone:** Claude sees the latest iPhone picture and guides by voice. The app's screen-recording extension sends pictures with `POST /phone/frame` (`Content-Type: image/jpeg`, max 2 MB, `Authorization` header): `204` · `413` too large · `415` not JPEG. About 1 picture per second, ~800 px wide.
+- **call-phone:** Claude sees the latest iPhone picture and guides by voice. The app sends pictures of the iPhone's screen or camera with `POST /phone/frame?source=screen|camera` (`Content-Type: image/jpeg`, max 2 MB, `Authorization` header): `204` · `413` too large · `415` not JPEG. About 1 picture per second, ~800 px wide.
