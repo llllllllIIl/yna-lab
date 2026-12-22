@@ -29,7 +29,7 @@ Store the token in the iPhone Keychain. It does not expire. Never send it to a P
 | `GET /status` | — | `{"hostname":"…","cpu":25.5,"ram":82,"gpu":2.3,"streaming":false,"shutdownAt":null}` (`gpu` may be `null`; `shutdownAt` is ISO-8601 while a shutdown is scheduled) |
 | `POST /actions/lock` | — | `204` |
 | `POST /actions/sleep` | — | `202`: the PC goes to sleep a moment after the answer |
-| `POST /actions/shutdown` | `{"delayMinutes":5}` (0–120) | `204`, in place of the one already scheduled · `400` out of range · `500` with a sentence when Windows refuses |
+| `POST /actions/shutdown` | `{"delayMinutes":5}` (0–120) | `204`, in place of the one already scheduled · `400` out of range or without the minutes · `500` with a sentence when Windows refuses |
 | `POST /actions/cancel-shutdown` | — | `204` |
 
 Latency is measured by the phone (round trip of `/health`).

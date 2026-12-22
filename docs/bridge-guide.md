@@ -41,6 +41,9 @@ The script:
 Install **Tailscale** (free) on the PC and the iPhone, sign in with the same account on both, and in the app
 use the PC's Tailscale name instead of the home IP. No port is opened to the internet.
 
+Tailscale also encrypts the connection. With the home IP it is not encrypted: somebody on the same Wi-Fi could read it
+and use the PC. On a network you share with people you do not trust, use the Tailscale name at home too.
+
 ## Good to know
 
 - The PC must be on with your user signed in (a locked screen is fine).
