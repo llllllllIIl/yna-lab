@@ -190,13 +190,14 @@ public class AudioSocketTests
     {
         using var pc = new Pc(new BrokenEncoders());
         var token = await pc.App.PairAsync();
-        using var response = await pc.App.CreateClient().GetAsync($"/audio/stream.mp3?token={token}", HttpCompletionOption.ResponseHeadersRead);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        await using var body = await response.Content.ReadAsStreamAsync();
+        var asked = pc.App.CreateClient().GetAsync($"/audio/stream.mp3?token={token}"); // answers when the stream is over
+        await AudioRig.EventuallyAsync(() => pc.Audio.IsStreaming);
 
         for (var i = 0; i < 4; i++) pc.Play(new float[882]);
 
-        Assert.Equal(0, await body.ReadAsync(new byte[16]).AsTask().WaitAsync(AudioRig.Patience));
+        using var response = await asked.WaitAsync(AudioRig.Patience);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
     }
 
     [Fact]

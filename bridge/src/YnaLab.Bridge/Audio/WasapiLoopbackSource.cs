@@ -84,16 +84,20 @@ public sealed class WasapiLoopbackSource(TimeProvider time) : IPcmSource, IDispo
 
     public void Stop()
     {
-        if (_notifications is not null) _notifications.DefaultDeviceChanged -= OnDefaultDeviceChanged;
-        if (_recorder is not null)
-        {
-            _recorder.RecordingStopped -= OnStopped;
-            _recorder.StopRecording();
-            _recorder.Dispose(); // waits for the capture thread
-        }
-        _notifications?.Dispose();
-        _devices?.Dispose();
+        var (recorder, notifications, devices) = (_recorder, _notifications, _devices);
         (_recorder, _notifications, _devices) = (null, null, null);
+        if (notifications is not null) notifications.DefaultDeviceChanged -= OnDefaultDeviceChanged;
+        try
+        {
+            if (recorder is null) return;
+            recorder.RecordingStopped -= OnStopped;
+            using (recorder) recorder.StopRecording(); // Dispose waits for the capture thread
+        }
+        finally // a device that has been unplugged can fail here
+        {
+            notifications?.Dispose();
+            devices?.Dispose();
+        }
     }
 
     public void Dispose() => Stop();

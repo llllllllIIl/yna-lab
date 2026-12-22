@@ -16,17 +16,27 @@ public sealed class FakePcmSource : IPcmSource
 {
     public PcmFormat Format = new(48000, 2);
     public int Starts, Stops;
-    public Exception? StartError;
+    public Exception? StartError, StopError;
+
+    /// <summary>When set, Start returns only after the test has opened it.</summary>
+    public ManualResetEventSlim? StartGate;
+
     public event Action<PcmBlock>? Data;
     public event Action<Exception?>? Interrupted;
 
     public PcmFormat Start()
     {
         Starts++;
+        StartGate?.Wait();
         return StartError is null ? Format : throw StartError;
     }
 
-    public void Stop() => Stops++;
+    public void Stop()
+    {
+        Stops++;
+        if (StopError is not null) throw StopError;
+    }
+
     public void Emit(byte[] pcm) => Emit(MemoryMarshal.Cast<byte, float>(pcm), 0);
     public void Emit(ReadOnlySpan<float> samples, long capturedAt) => Data?.Invoke(new PcmBlock(Format, capturedAt, samples));
     public void Interrupt(Exception? error) => Interrupted?.Invoke(error);

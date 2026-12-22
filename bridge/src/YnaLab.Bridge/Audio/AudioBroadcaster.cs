@@ -40,12 +40,13 @@ public sealed class AudioBroadcaster : IStreamingState, IDisposable
     private volatile Exception? _interruption;
     private int _failures;
     private bool _noticed;
+    private int _restartWaiting, _disposed;
 
     public AudioBroadcaster(IPcmSource source, IEncoderFactory encoders, IKeepAwake keepAwake, EqState eq, IEventBus events,
         TimeProvider time, ILogger<AudioBroadcaster> log)
     {
         (_source, _encoders, _keepAwake, _eq, _events, _time, _log) = (source, encoders, keepAwake, eq, events, time, log);
-        _restartTimer = time.CreateTimer(_ => _ = RestartAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _restartTimer = time.CreateTimer(_ => AskRestart(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         source.Interrupted += OnInterrupted;
     }
 
@@ -172,12 +173,19 @@ public sealed class AudioBroadcaster : IStreamingState, IDisposable
         _restartTimer.Change(RestartDelay, Timeout.InfiniteTimeSpan);
     }
 
+    /// <summary>One restart that waits for its turn is enough, however many events arrive while a slow device opens.</summary>
+    private void AskRestart()
+    {
+        if (Interlocked.Exchange(ref _restartWaiting, 1) == 0) _ = RestartAsync();
+    }
+
     /// <summary>The listeners stay where they are and get silence until the sound is back.</summary>
     private async Task RestartAsync()
     {
         await _control.WaitAsync();
         try
         {
+            Volatile.Write(ref _restartWaiting, 0);
             if (_pump is not { } pump) return;
             var error = _interruption;
             StopSource(error);
@@ -230,8 +238,11 @@ public sealed class AudioBroadcaster : IStreamingState, IDisposable
 
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         _source.Interrupted -= OnInterrupted;
         _restartTimer.Dispose();
+        // Never given back: nothing starts again. A driver that hangs must not keep the bridge open.
+        if (!_control.Wait(TimeSpan.FromSeconds(5))) return;
         if (_pump is not { } pump) return;
         foreach (var stream in pump.Streams) stream.Dispose();
         StopCapture();

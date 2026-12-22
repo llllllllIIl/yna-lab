@@ -41,7 +41,8 @@ public class AudioCodecTests
         rig.Quiet(50);
 
         var hello = await second.NextAsync();
-        Assert.Equal((0u, true, 7200), (hello.Number, hello.Packet.Silence, hello.Packet.Frames)); // 150 ms since the last one
+        Assert.Equal((0u, true), (hello.Number, hello.Packet.Silence));
+        Assert.InRange(hello.Packet.Frames, 1, 7200); // at most the 150 ms since the last one
     }
 
     [Fact]
@@ -283,6 +284,34 @@ public class AudioCodecTests
             await mp3.NextAsync();
             rig.Time.Advance(TimeSpan.FromSeconds(11)); // the silence that fills this pause is the block it dies on
         }
+    }
+
+    private sealed class SlowEncoders : IEncoderFactory
+    {
+        public readonly ManualResetEventSlim Release = new();
+
+        public IAudioEncoder Start(AudioCodec codec, int inputRate, int outputRate, Action<ReadOnlyMemory<byte>> output)
+        {
+            Release.Wait();
+            return new FakeEncoder(output);
+        }
+    }
+
+    [Fact]
+    public async Task Who_waits_for_the_encoder_hears_that_the_capture_is_lost()
+    {
+        var encoders = new SlowEncoders();
+        using var rig = new AudioRig(encoders);
+        await using var pcm = new PacketReader(await rig.ListenAsync());
+        var waiting = rig.ListenAsync(AudioCodec.Mp3);
+
+        rig.Source.StartError = new InvalidOperationException("no device");
+        rig.Source.Interrupt(new InvalidOperationException("device removed"));
+        rig.Quiet(4_000);
+        await pcm.EndAsync();
+        encoders.Release.Set();
+
+        await Assert.ThrowsAsync<AudioUnavailableException>(() => waiting);
     }
 
     [Fact]

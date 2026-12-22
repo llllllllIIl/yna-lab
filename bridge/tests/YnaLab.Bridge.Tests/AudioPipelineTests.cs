@@ -120,6 +120,58 @@ public class AudioPipelineTests
     }
 
     [Fact]
+    public async Task Events_that_arrive_while_a_slow_device_opens_cause_one_restart()
+    {
+        using var rig = new AudioRig();
+        using var opened = rig.Source.StartGate = new ManualResetEventSlim();
+        var arriving = Task.Run(() => rig.ListenAsync());
+        await AudioRig.EventuallyAsync(() => rig.Source.Starts == 1);
+
+        for (var i = 0; i < 10; i++)
+        {
+            rig.Source.Interrupt(null);
+            rig.Time.Advance(AudioBroadcaster.RestartDelay);
+        }
+        opened.Set();
+
+        using var listener = await arriving;
+        (await rig.ListenAsync()).Dispose(); // its turn comes after theirs
+        Assert.Equal(2, rig.Source.Starts);
+    }
+
+    [Fact]
+    public async Task Closing_the_bridge_while_the_device_opens_leaves_nothing_running()
+    {
+        var rig = new AudioRig();
+        using var opened = rig.Source.StartGate = new ManualResetEventSlim();
+        var arriving = Task.Run(() => rig.ListenAsync());
+        await AudioRig.EventuallyAsync(() => rig.Source.Starts == 1);
+
+        var closing = Task.Run(rig.Dispose);
+        await Task.WhenAny(closing, Task.Delay(100)); // it must not go away before the device is open
+        opened.Set();
+        await Task.WhenAll(arriving, closing).WaitAsync(AudioRig.Patience);
+
+        Assert.Equal((1, 1, 0), (rig.Source.Starts, rig.Source.Stops, rig.Awake.Held));
+        await Task.Run(rig.Dispose).WaitAsync(AudioRig.Patience); // the container does it twice: the broadcaster is registered under two types
+    }
+
+    [Fact]
+    public async Task A_sound_card_that_fails_while_closing_is_opened_again_later()
+    {
+        using var rig = new AudioRig();
+        (await rig.ListenAsync()).Dispose();
+        rig.Source.StopError = new InvalidOperationException("device removed");
+
+        rig.Quiet(10_000); // on a timer: an exception here would end the bridge
+        await AudioRig.EventuallyAsync(() => rig.Awake.Held == 0);
+
+        await using var reader = new PacketReader(await rig.ListenAsync());
+        rig.Play(2);
+        Assert.False((await reader.NextAsync()).Packet.Silence);
+    }
+
+    [Fact]
     public async Task A_storm_of_listeners_and_device_changes_leaves_nothing_behind()
     {
         var time = new FakeTimeProvider();
@@ -133,7 +185,7 @@ public class AudioPipelineTests
             {
                 rig.Time.Advance(TimeSpan.FromMilliseconds(random.Next(1, 4000)));
                 if (random.Next(10) == 0) source.Interrupt();
-                await Task.Yield();
+                await Task.Delay(1); // the other tests need the processor too
             }
         });
 

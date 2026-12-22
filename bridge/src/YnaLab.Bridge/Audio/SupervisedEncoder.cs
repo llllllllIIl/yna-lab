@@ -96,7 +96,7 @@ internal sealed class SupervisedEncoder : IDisposable
         }
         catch (Exception) when (_disposed)
         {
-            _ready.TrySetCanceled();
+            _ready.TrySetException(new AudioUnavailableException(Unavailable));
         }
         finally
         {
