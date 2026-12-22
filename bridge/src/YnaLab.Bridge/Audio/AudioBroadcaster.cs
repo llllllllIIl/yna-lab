@@ -22,7 +22,7 @@ public sealed class AudioBroadcaster(IPcmSource source, IEncoderFactory encoders
     private volatile Channel<ReadOnlyMemory<byte>>[] _snapshot = [];
     private bool _running;
     private IMp3Encoder? _encoder;
-    private Equalizer? _equalizer;
+    private SmoothEqualizer? _equalizer;
     private int _eqVersion = -1;
     private SilenceFiller? _filler;
     private ITimer? _silenceTimer;
@@ -86,8 +86,8 @@ public sealed class AudioBroadcaster(IPcmSource source, IEncoderFactory encoders
         {
             encoder.Mp3 += Broadcast;
             _encoder = encoder;
-            _equalizer = new Equalizer(source.SampleRate, source.Channels);
-            _eqVersion = -1;
+            _eqVersion = eq.Version;
+            _equalizer = new SmoothEqualizer(source.SampleRate, source.Channels, eq.Current.GainsDb);
             _filler = new SilenceFiller(source.SampleRate, source.Channels);
             _lastData = time.GetTimestamp();
             source.Data += OnData;
@@ -157,7 +157,7 @@ public sealed class AudioBroadcaster(IPcmSource source, IEncoderFactory encoders
         if (_eqVersion != eq.Version)
         {
             _eqVersion = eq.Version;
-            _equalizer.Apply(eq.Current);
+            _equalizer.SetTarget(eq.Current.GainsDb);
         }
         _equalizer.Process(MemoryMarshal.Cast<byte, float>(pcm.AsSpan(0, pcm.Length - pcm.Length % 4)));
     }

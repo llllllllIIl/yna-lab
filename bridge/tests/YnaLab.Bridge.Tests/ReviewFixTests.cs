@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Audio;
 using YnaLab.Bridge.Config;
@@ -11,7 +12,7 @@ namespace YnaLab.Bridge.Tests;
 /// <summary>Regressions for the final review's Important findings.</summary>
 public class ReviewFixTests
 {
-    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")));
+    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")), TimeProvider.System, NullLogger<EqState>.Instance);
 
     private sealed class FlakyEncoderFactory(int failures) : IEncoderFactory
     {

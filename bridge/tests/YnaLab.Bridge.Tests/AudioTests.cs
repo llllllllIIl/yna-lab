@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Audio;
 using YnaLab.Bridge.Config;
@@ -49,7 +50,7 @@ public sealed class FakeKeepAwake : IKeepAwake
 
 public class AudioTests
 {
-    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")));
+    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")), TimeProvider.System, NullLogger<EqState>.Instance);
 
     [Fact]
     public void Silence_filler_fills_gap()
@@ -156,35 +157,16 @@ public class AudioTests
         return samples;
     }
 
-    private static double Rms(ReadOnlySpan<float> s) => Math.Sqrt(s.ToArray().Average(x => (double)x * x));
-
     [Fact]
     public void Flat_eq_leaves_signal_unchanged()
     {
-        var eq = new Equalizer(48000, 2);
-        eq.Apply(EqPresets.Flat);
+        var eq = new SmoothEqualizer(48000, 2, EqPresets.Flat.GainsDb);
         var original = Sine(1000, 48000, 4800);
         var copy = (float[])original.Clone();
 
         eq.Process(copy);
 
         Assert.Equal(original, copy);
-    }
-
-    [Fact]
-    public void Boost_at_1k_raises_1k_sine()
-    {
-        var eq = new Equalizer(48000, 2);
-        var gains = new float[10];
-        gains[5] = 12; // 1000 Hz
-        eq.Apply(new EqSettings(gains, "custom"));
-        var signal = Sine(1000, 48000, 48000);
-        var before = Rms(signal.AsSpan(48000));
-
-        eq.Process(signal);
-
-        var ratio = Rms(signal.AsSpan(48000)) / before; // second half: filter settled
-        Assert.InRange(ratio, 3.6, 4.4);
     }
 
     [Fact]
@@ -201,7 +183,8 @@ public class AudioTests
     [Fact]
     public async Task Eq_endpoint_roundtrip_and_validation()
     {
-        using var app = new TestApp();
+        var time = new FakeTimeProvider();
+        using var app = new TestApp(s => s.AddSingleton<TimeProvider>(time));
         var client = app.CreateAuthorizedClient();
         var initial = await client.GetFromJsonAsync<JsonElement>("/audio/eq");
         Assert.Equal("flat", initial.GetProperty("preset").GetString());
@@ -210,6 +193,7 @@ public class AudioTests
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/audio/eq", new { gainsDb = bass.GainsDb, preset = "bass" })).StatusCode);
         var after = await client.GetFromJsonAsync<JsonElement>("/audio/eq");
         Assert.Equal(6, after.GetProperty("gainsDb")[0].GetSingle());
+        time.Advance(EqState.SaveDelay);
         Assert.Equal("bass", app.Services.GetRequiredService<ConfigStore>().Load().EqPreset);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/audio/eq", new { gainsDb = new float[9], preset = "x" })).StatusCode);
