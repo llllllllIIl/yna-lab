@@ -154,6 +154,7 @@ final class DeckEngine {
         node.recalled = 0
         node.signal = CardSignal(side: side, amount: 1)
         cards.insert(node, at: 0)
+        frontSince = time()
         release()
         Haptics.soft()
         clock.start()

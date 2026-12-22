@@ -33,6 +33,12 @@ enum PhotoText {
         return (count(Int(giga.rounded())), "GB")
     }
 
+    /// 4,2 megabyte, for VoiceOver.
+    static func spoken(_ bytes: Int64) -> String {
+        let parts = sizeParts(bytes)
+        return "\(parts.number) \(parts.unit == "GB" ? "gigabyte" : "megabyte")"
+    }
+
     private static func decimal(_ value: Double, _ digits: Int) -> String {
         let power = [1.0, 10, 100][digits]
         let whole = Int((value * power).rounded())

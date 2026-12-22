@@ -151,6 +151,15 @@ struct GroupSummary: Equatable, Identifiable, Sendable {
     var isStarted: Bool { done > 0 }
     var isFinished: Bool { decided == present }
     var progress: Double { total == 0 ? 0 : Double(done) / Double(total) }
+
+    /// 58, circa 21 GB
+    var amount: String { PhotoText.count(present) + size }
+    /// 1.106 foto, circa 8,2 GB; 640 di 812, circa 5,9 GB; Finito, liberati 2,6 GB
+    var details: String {
+        if isFinished { return freed.bytes > 0 ? "Finito, liberati \(PhotoText.size(freed.bytes))" : "Finito" }
+        return (isStarted ? "\(PhotoText.count(done)) di \(PhotoText.count(total))" : "\(PhotoText.count(present)) foto") + size
+    }
+    private var size: String { bytes.map { ", circa \(PhotoText.size($0))" } ?? "" }
 }
 
 /// Everything the home of the photos shows, worked out away from the screen.
@@ -286,7 +295,8 @@ struct BinSummary: Equatable, Sendable {
     /// "3 video sono il 98% dello spazio"
     var share: String? {
         guard bytes > 0, !videos.isEmpty, !photos.isEmpty, !isPartial else { return nil }
-        let percent = Int((Double(videoBytes) / Double(bytes) * 100).rounded())
+        // With some photos beside them the videos are never the whole.
+        let percent = min(99, Int((Double(videoBytes) / Double(bytes) * 100).rounded()))
         return videos.count == 1 ? "1 video è il \(percent)% dello spazio" : "\(PhotoText.count(videos.count)) video sono il \(percent)% dello spazio"
     }
 }

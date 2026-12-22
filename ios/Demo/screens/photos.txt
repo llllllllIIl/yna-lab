@@ -1,0 +1,27 @@
+# Tidying the photos: the home, the cards with a finger on them, the bin, and what can go wrong.
+photos-home      | 4 | | -open photos
+photos-tidy      | 6 | | -open photos/tidy
+photos-delete    | 4 | | -open photos/tidy -step delete
+photos-keep      | 4 | | -open photos/tidy -step keep
+photos-love      | 4 | | -open photos/tidy -step love
+photos-video     | 7 | | -open photos/tidy -step next
+photos-open      | 4 | | -open photos/tidy -step open
+photos-bin       | 4 | | -open photos/bin -step kept
+photos-emptied   | 3 | | -open photos/bin -step empty
+photos-cancelled | 3 | | -open photos/bin -step empty -photos refused
+photos-locked    | 4 | | -open photos/tidy -step locked -photos locked
+photos-cloud     | 4 | | -open photos/tidy -photos cloud
+photos-offline   | 4 | | -open photos/tidy -photos offline
+photos-first     | 4 | | -open photos/tidy -photos few
+photos-shapes    | 4 | | -open photos/tidy -photos shapes
+photos-tall      | 5 | | -open photos/tidy -photos shapes -step next
+photos-finished  | 8 | | -open photos/tidy -photos few -step finish
+photos-reading   | 3 | | -open photos -photos reading
+photos-denied    | 3 | | -open photos -photos denied
+photos-ask       | 3 | | -open photos -photos ask
+photos-limited   | 4 | | -open photos -photos limited
+photos-limited-tidy | 4 | | -open photos/tidy -photos limited
+photos-empty     | 3 | | -open photos -photos empty
+photos-large     | 4 | | -open photos -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+photos-large-tidy | 4 | | -open photos/tidy -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+photos-large-bin | 4 | | -open photos/bin -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM

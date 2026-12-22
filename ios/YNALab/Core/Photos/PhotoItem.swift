@@ -31,6 +31,12 @@ enum CardLayout {
         return fit(pixels, in: area, limit: 1)
     }
 
+    /// As large as the screen allows, also when it has few pixels.
+    static func whole(_ pixels: CGSize, in area: CGSize) -> CGSize {
+        guard pixels.width > 0, pixels.height > 0 else { return area }
+        return fit(pixels, in: area, limit: .infinity)
+    }
+
     static func card(_ pixels: CGSize, in area: CGSize) -> CGSize {
         let photo = photo(pixels, in: area)
         return CGSize(width: max(photo.width, min(shortest, area.width)), height: max(photo.height, min(shortest, area.height)))

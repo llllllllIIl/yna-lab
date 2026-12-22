@@ -65,8 +65,8 @@ final class CardMedia {
 final class CardPictures {
     private let library: PhotoLibrary
     private var media: [String: CardMedia] = [:]
-    /// The box of a card, in pixels.
-    private var box = CGSize(width: 1083, height: 1560)
+    /// The largest card of this iPhone, in pixels: no picture is ever asked for smaller than it is seen.
+    let box = CardPictures.largest()
 
     init(_ library: PhotoLibrary) { self.library = library }
 
@@ -77,9 +77,11 @@ final class CardPictures {
         return new
     }
 
-    func setBox(_ size: CGSize, scale: CGFloat) {
-        guard size.width > 10, size.height > 10 else { return }
-        box = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+    private static func largest() -> CGSize {
+        guard let screen = UIApplication.shared.connectedScenes.lazy.compactMap({ $0 as? UIWindowScene }).first?.screen else {
+            return CGSize(width: 1224, height: 1872)
+        }
+        return CGSize(width: ((screen.bounds.width - 32) * screen.scale).rounded(), height: ((screen.bounds.height - 270) * screen.scale).rounded())
     }
 
     /// - ahead: from the card in front on. The first ones may be downloaded, the others are only taken from the phone.

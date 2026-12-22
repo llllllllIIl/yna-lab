@@ -16,6 +16,7 @@ final class TidySession {
     let scope: TidyScope
     let engine: DeckEngine
     let video: CardVideo
+    let live: CardLiveMotion
     private(set) var deck: TidyDeck
     @ObservationIgnored let pictures: CardPictures
     @ObservationIgnored private unowned let model: PhotosModel
@@ -25,6 +26,7 @@ final class TidySession {
         self.model = model
         engine = DeckEngine(clock: clock)
         video = CardVideo(model.library, sound: model.sound)
+        live = CardLiveMotion(model.library)
         pictures = CardPictures(model.library)
         let ids = model.index.ids(in: scope, sizes: model.sizes)
         deck = TidyDeck(done: model.decisions.inOrder(ids.filter { model.decisions[$0] != nil }),
@@ -44,6 +46,8 @@ final class TidySession {
     var total: Int { deck.order.count + freed.count }
     var isFinished: Bool { deck.current == nil }
     var canUndo: Bool { deck.canUndo }
+
+    func media(_ id: String) -> CardMedia { pictures.media(id) }
 
     func strip(around reach: Int) -> [Frame] {
         let first = max(0, deck.cursor - reach), last = min(deck.order.count, deck.cursor + reach + 1)
@@ -108,6 +112,12 @@ final class TidySession {
         pictures.retry(id)
     }
 
+    /// The card in front is held still: if it is a Live Photo it moves, once.
+    func playLive() {
+        guard let front = engine.front, front.phase == .resting, front.item.kind == .live else { return }
+        live.play(front.id, pixels: pictures.box)
+    }
+
     // MARK: The library changes
 
     /// Photos gone, edited or taken in the meantime, here or on another device.
@@ -132,6 +142,7 @@ final class TidySession {
 
     func close() {
         video.stop()
+        live.stop()
         pictures.drop()
     }
 }

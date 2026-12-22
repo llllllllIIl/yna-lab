@@ -142,6 +142,12 @@ final class PhotosModel {
         }
     }
 
+    /// Conto le foto, 3.120 di 8.412
+    var countingText: String? {
+        guard case .reading(let done, let total) = phase, total > 0 else { return nil }
+        return "Conto le foto, \(PhotoText.count(done)) di \(PhotoText.count(total))"
+    }
+
     // MARK: Decisions
 
     /// Photos waiting in the bin of the app, in the order they were put there.
