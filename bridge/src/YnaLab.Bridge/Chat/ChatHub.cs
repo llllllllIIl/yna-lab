@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using YnaLab.Bridge.Chats;
 using YnaLab.Bridge.History;
 
 namespace YnaLab.Bridge.Chat;
@@ -19,6 +20,8 @@ internal sealed class ChatHub(
     IClaudeRunner runner,
     ChatGate gate,
     SessionRepository sessions,
+    ChatCatalog chats,
+    LiveSessions live,
     PermissionBroker broker,
     BridgeOptions options,
     TimeProvider time,
@@ -129,7 +132,8 @@ internal sealed class ChatHub(
                 var yesterday = await sessions.BetweenAsync(today.AddDays(-1), today, BriefingContext.LinesPerChat, ct);
                 prompt = BriefingContext.Build(yesterday) + "\n\n" + prompt;
             }
-            var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen));
+            live.Refresh();
+            var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen), InCopy: sessionId is not null && chats.IsOpen(sessionId));
             using var attached = broker.Attach(req => connection.SendAsync(
                 new { type = "permission_request", id = req.Id, toolName = req.ToolName, summary = req.Summary }));
             await runner.RunAsync(run, ev => connection.SendAsync(ToMessage(ev)), ct);

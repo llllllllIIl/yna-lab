@@ -96,6 +96,7 @@ public sealed class ClaudeRunner(BridgeOptions options, McpSecret mcpSecret, ILo
         {
             yield return "--resume";
             yield return id;
+            if (run.InCopy) yield return "--fork-session";
         }
     }
 }
