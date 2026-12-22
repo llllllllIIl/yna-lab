@@ -2,14 +2,18 @@ using System.Reflection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using YnaLab.Bridge;
 using YnaLab.Bridge.Audio;
+using YnaLab.Bridge.Call;
 using YnaLab.Bridge.Chat;
+using YnaLab.Bridge.Chats;
 using YnaLab.Bridge.Config;
+using YnaLab.Bridge.Events;
 using YnaLab.Bridge.History;
 using YnaLab.Bridge.Media;
 using YnaLab.Bridge.Screen;
 using YnaLab.Bridge.Security;
 using YnaLab.Bridge.Setup;
 using YnaLab.Bridge.SystemInfo;
+using YnaLab.Bridge.Voice;
 
 if (args.Contains("--install-startup"))
     return StartupInstaller.Install(Environment.ProcessPath!);
@@ -47,18 +51,23 @@ builder.Services.TryAddSingleton<IVolumeController, WindowsVolumeController>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<AdMuteWatcher>();
 builder.Services.AddSingleton(McpSecret.Create());
 builder.Services.AddSingleton<PermissionBroker>();
-builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTool), typeof(ComputerTools)]);
+builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTool), typeof(ComputerTools), .. CallModule.Tools]);
 builder.Services.AddSingleton<ScreenshotScales>();
 builder.Services.AddSingleton<PhoneFrameStore>();
 builder.Services.AddSingleton<ChatHub>();
 builder.Services.AddSingleton(sp => new SessionRepository(sp.GetRequiredService<BridgeOptions>().ClaudeProjectsDir));
+builder.Services.AddEvents();
+builder.Services.AddChats();
+builder.Services.AddVoices();
+builder.Services.AddCalls();
 builder.WebHost.UseUrls($"http://0.0.0.0:{startupOptions.Port}", $"http://[::]:{startupOptions.Port}");
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<ISystemStats>(); // start sampling now, not at the first /status
 
 app.UseMiddleware<AuthMiddleware>();
-app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) });
+// A phone that disappears (no more Wi-Fi, app suspended) is noticed within 25 seconds.
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(10), KeepAliveTimeout = TimeSpan.FromSeconds(15) });
 
 var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
               ?? typeof(Program).Assembly.GetName().Version?.ToString() ?? "0";
@@ -73,6 +82,10 @@ app.MapScreens();
 ScreenHub.Map(app);
 app.MapPhoneFrames();
 ChatHub.Map(app);
+app.MapEvents();
+app.MapChats();
+app.MapVoices();
+app.MapCalls();
 app.MapMcp("/mcp");
 
 app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation(

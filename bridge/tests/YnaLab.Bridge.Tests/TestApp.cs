@@ -54,6 +54,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
                 DataDir = Path.Combine(Root, "data"),
                 WorkspaceDir = Path.Combine(Root, "workspace"),
                 ClaudeProjectsDir = Path.Combine(Root, "claude-projects"),
+                ClaudeSessionsDir = Path.Combine(Root, "claude-sessions"),
             });
             s.AddSingleton<IStartupFilter>(new RemoteIpFilter(_remoteIp));
             _services?.Invoke(s);

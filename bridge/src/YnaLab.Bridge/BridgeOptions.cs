@@ -14,6 +14,9 @@ public sealed class BridgeOptions
 
     public string ClaudeProjectsDir { get; init; } = Path.Combine(Home, ".claude", "projects");
 
+    /// <summary>One small file per running Claude, written by Claude Code: which chats are open and what they are doing.</summary>
+    public string ClaudeSessionsDir { get; init; } = Path.Combine(Home, ".claude", "sessions");
+
     public string FfmpegPath { get; init; } = "ffmpeg";
 
     public string ClaudePath { get; init; } = "claude";

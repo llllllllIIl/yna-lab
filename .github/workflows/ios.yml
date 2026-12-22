@@ -2,99 +2,114 @@ name: iOS app
 
 on:
   push:
+    branches: [main, v2]
     paths: ["ios/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
 
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
-  contents: write
+  contents: read
+
+env:
+  XCODE: /Applications/Xcode_26.3.app
 
 jobs:
-  build:
+  # Every device builds the app for its simulator, then photographs all the screens against a pretend PC (ios/Demo).
+  simulator:
+    name: ${{ matrix.device }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { key: normal, device: iPhone 17 Pro, type: iPhone-17-Pro, tests: true }
+          - { key: small, device: iPhone SE, type: iPhone-SE-3rd-generation, tests: false }
+          - { key: large, device: iPhone 17 Pro Max, type: iPhone-17-Pro-Max, tests: false }
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode 26
+      - name: Start the simulator
         run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
-          echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
-          xcodebuild -version
+          SIM=$(xcrun simctl create "YNA ${{ matrix.key }}" com.apple.CoreSimulator.SimDeviceType.${{ matrix.type }} com.apple.CoreSimulator.SimRuntime.iOS-26-2)
+          echo "SIM=$SIM" >> "$GITHUB_ENV"
+          xcrun simctl boot "$SIM"
 
-      - name: Generate project
+      - name: Build
         run: |
           brew install xcodegen
-          cd ios && xcodegen generate
+          cd ios && xcodegen generate --quiet
+          set -o pipefail
+          xcodebuild build-for-testing -project YNALab.xcodeproj -scheme YNALab -destination "id=$SIM" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions --quiet
 
-      - name: Test
-        id: test
-        continue-on-error: true
+      - name: Unit tests
+        if: matrix.tests
         run: |
           cd ios
-          SIM=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')))")
-          xcrun simctl boot "$SIM" || true
-          xcodebuild test -project YNALab.xcodeproj -scheme YNALab -destination "id=$SIM" \
-            -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO -quiet
+          set -o pipefail
+          xcodebuild test-without-building -project YNALab.xcodeproj -scheme YNALab -destination "id=$SIM" \
+            -derivedDataPath build -only-testing:YNALabTests -resultBundlePath out/tests.xcresult | xcbeautify --renderer github-actions --quiet
 
-      - name: Test summary
-        if: always()
-        run: |
-          cd ios
-          [ -d TestResults.xcresult ] || exit 0
-          xcrun xcresulttool get test-results summary --path TestResults.xcresult --compact || true
-          xcrun xcresulttool get test-results tests --path TestResults.xcresult --compact > tests.json || true
-          python3 - <<'PY'
-          import json
-          try:
-              data = json.load(open("tests.json"))
-          except Exception as e:
-              print("no details:", e); raise SystemExit
-          def walk(node, path=""):
-              name = node.get("name", "")
-              if node.get("result") == "Failed" and node.get("nodeType") in ("Test Case", "Failure Message", "Repetition"):
-                  print("FAILED:", path + "/" + name)
-              for c in node.get("children", []) or []:
-                  walk(c, path + "/" + name)
-          for n in data.get("testNodes", []):
-              walk(n)
-          PY
+      - name: Pictures of every screen
+        if: success() || failure()
+        run: ios/Demo/screens.sh "$SIM" ios/out/screens
+
+      - name: Gestures
+        if: matrix.tests && (success() || failure())
+        run: ios/Demo/gestures.sh "$SIM" ios/out/gestures
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: TestResults
-          path: ios/TestResults.xcresult
+          name: screens-${{ matrix.key }}
+          path: ios/out
           if-no-files-found: ignore
 
+  iphone:
+    name: IPA
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Build for iPhone (unsigned)
-        if: always()
         run: |
-          cd ios
+          sudo xcode-select -s "$XCODE"
+          brew install xcodegen
+          cd ios && xcodegen generate --quiet
+          set -o pipefail
           xcodebuild build -project YNALab.xcodeproj -scheme YNALab -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | xcbeautify --renderer github-actions --quiet
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/YNALab.app Payload/
           zip -qry YNALab.ipa Payload
 
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: YNALab-ipa
           path: ios/YNALab.ipa
 
-      - name: Require passing tests
-        if: steps.test.outcome != 'success'
-        run: |
-          echo "::error::Tests failed: the IPA is in the artifacts but is not published as the latest release."
-          exit 1
-
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: [simulator, iphone]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: YNALab-ipa
       - name: Publish as latest release
-        if: github.ref == 'refs/heads/main' && steps.test.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest -y --cleanup-tag || true
-          gh release create latest ios/YNALab.ipa --title "YNA Lab (latest)" \
+          gh release create latest YNALab.ipa --title "YNA Lab (latest)" \
             --notes "Built from ${GITHUB_SHA::7}. Install YNALab.ipa with AltStore or Sideloadly."

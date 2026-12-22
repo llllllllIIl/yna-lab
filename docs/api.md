@@ -30,14 +30,151 @@ Store the token in the iPhone Keychain. It does not expire.
 
 Latency is measured by the phone (round trip of `/health`).
 
-## Claude Code session history
+## Claude's chats on the PC
+
+The bridge follows the session files that Claude Code writes on this PC (desktop app and terminal) and knows which chats are open and what they are doing. Times are ISO-8601 in UTC without fractions (`2026-12-22T09:41:00Z`).
+
+**Chat**
+
+```json
+{"id":"<guid>","title":"Rendering","project":"rendering","state":"done","activity":null,"since":"2026-12-22T09:39:00Z",
+ "updatedAt":"2026-12-22T09:39:00Z","lastUser":"Rifai la cucina con la luce della sera","lastClaude":"Ecco tre versioni con la luce delle 19:30.",
+ "images":3,"thumbnails":["12","13","14"],"unread":true,"reply":["note","copy","screen"],"question":null}
+```
+
+- `state`: `working` (Claude is busy; `activity` says on what, in Italian) · `needs_approval` · `asks` (a question with options is open) · `done` (open on the PC, waiting for the user) · `closed` (not open anywhere).
+- `since`: when the state began. `images`: pictures shown to the user in the last turn; `thumbnails`: up to 4 of them.
+- `reply`: how an answer can be sent, best first (see below).
+- `question` (state `asks`): `{"id":"…","items":[{"header":"Versione","text":"Quale porto in 4K?","multi":false,"options":[{"label":"La prima","detail":"Luce calda"}]}]}`.
+
+**Message**
+
+```json
+{"id":"<uuid>","role":"claude","text":"Ecco tre versioni…","at":"2026-12-22T09:39:00Z","work":{"seconds":840,"tools":37},
+ "images":[{"id":"12","width":1600,"height":1000,"caption":"Versione 1"}]}
+```
+
+`role` is `user`, `claude` or `note` (sent by another chat). `work` is present on the message that ends a long turn.
+
+| Route | Answer |
+|---|---|
+| `GET /chats?query=&limit=40&before=<updatedAt>` | `[Chat]`: open ones first, then the most recent. `query` searches titles and messages, ignoring case and accents |
+| `GET /chats/{id}/messages?limit=40&before=<message id>` | `{"chat":Chat,"messages":[Message],"more":true}`, oldest first within the page · `404` |
+| `GET /chats/{id}/images/{image}?w=800` | JPEG at most `w` pixels wide (original size without `w`), `ETag` · `404` |
+| `POST /chats/{id}/reply` | body `{"text":"Vai con la seconda","via":"auto","clientId":"<guid>"}` → `202 {"deliveryId":"…","via":"resume"}` · `404` · `409 {"error":"…"}` when that way is not possible now. The same `clientId` is never sent twice |
+| `POST /chats/{id}/read` | `204`: the chat and its notifications are read |
+| `POST /chats/{id}/open` | `204`: brings that chat to the front on the PC, to go on from the remote screen · `409` |
+
+Ways to reply (`via`; `auto` takes the first one of `reply`):
+
+- `resume`: the chat is closed. Claude continues it with a real message of the user.
+- `note`: the chat is open. The text reaches it as a message from another Claude session that says who wrote it; it cannot approve anything.
+- `copy`: continues in a copy of the chat; the window open on the PC does not change.
+- `screen`: not a delivery. Open the chat with `/open` and type on the remote screen.
+
+## Notifications
+
+A notification is born when a chat finishes its turn and has pictures to show, asks something, waits for an approval or stops with an error. The calls made by YNA Lab never notify.
+
+```json
+{"id":"…","kind":"images","chat":{"id":"<guid>","title":"Rendering"},"text":"Ha 3 immagini da mostrarti","at":"2026-12-22T09:39:00Z",
+ "images":[{"id":"12","width":1600,"height":1000,"caption":"Versione 1"}],"read":false}
+```
+
+`kind`: `images`, `question`, `approval`, `done`, `failed`.
+
+| Route | Answer |
+|---|---|
+| `GET /notifications?limit=50` | `[Notification]`, newest first |
+| `POST /notifications/read` | `{"ids":["…"]}` or `{"all":true}` → `204` |
+| `GET /notifications/settings` | `{"images":true,"question":true,"approval":true,"done":false,"failed":true,"muted":["<chat id>"]}` |
+| `POST /notifications/settings` | same shape → `204` |
+
+## Events: WebSocket `GET /ws/events?token=…&since=<seq>`
+
+One connection for everything that changes on the PC while the app is open. Every message has a growing `seq`; reconnect with the last one received. Phone → bridge: `{"type":"watch","topics":["status","media"]}` chooses the live topics (none at the start).
+
+```json
+{"type":"hello","seq":812,"unread":3,"chats":[Chat, …]}
+{"type":"chat","seq":813,"chat":Chat}
+{"type":"notification","seq":814,"notification":Notification,"unread":4}
+{"type":"notification_withdrawn","seq":815,"id":"…","unread":3}
+{"type":"read","seq":816,"ids":["…"],"unread":2}
+{"type":"delivery","seq":817,"id":"<deliveryId>","clientId":"…","chatId":"…","state":"delivered","text":null}
+{"type":"status","seq":818,"status":{…as GET /status…}}
+{"type":"media","seq":819,"media":{…as GET /media, or null…},"volume":64}
+{"type":"reset"}
+```
+
+- `hello` carries the open chats. `reset`: too much was missed, reload the lists.
+- `delivery.state`: `sent` → `delivered` → `working` → `answered`; or `uncertain` (no proof after 30 s) or `failed`, both with a sentence for the user in `text`.
+- `status` arrives every 2 s and `media` at every change, only while watched.
+
+## Calls with Claude: WebSocket `GET /ws/call?token=…`
+
+One connection is one call: a single Claude keeps running on the PC from the first word to the last. Claude's answers arrive one sentence at a time, ready to be spoken.
+
+Phone → bridge:
+
+```json
+{"type":"hello","v":2,"callId":"<guid>","mode":"pc","lastSeq":0,"voice":null,"context":Context}
+{"type":"say","id":"<guid>","text":"Come va il rendering?","context":Context}
+{"type":"interrupt"}
+{"type":"permission_response","id":"…","allow":true}
+{"type":"phone_result","id":"…","ok":true,"result":{…}}
+{"type":"phone_result","id":"…","ok":false,"error":"not_authorized"}
+{"type":"bye"}
+```
+
+- `hello` is the first message. The same `callId` within 60 s of a drop continues the call: the bridge repeats every message after `lastSeq`.
+- `mode`: `pc` (Claude sees and uses the PC), `phone` (Claude sees the iPhone and guides), `briefing` (the morning call: Claude speaks first).
+- `voice`: a voice of `GET /voices`, or `null` when the phone speaks with its own.
+- `Context` (only what changed): `{"now":"2026-12-22T10:41:00+01:00","view":"pc","screen":0,"agenda":[{"id":"…","title":"Dentista","start":"2026-12-22T15:00","end":"2026-12-22T15:30","priority":false,"done":false}]}`. `view` is what the user is showing or watching: `pc`, `phone` or `none`.
+- `interrupt`: the user started talking or pressed stop. A `say` during a turn interrupts it too.
+
+Bridge → phone (each with `seq`):
+
+```json
+{"type":"ready","seq":1,"resumed":false,"running":false,"approvals":[]}
+{"type":"heard","seq":2,"id":"<id of the say>"}
+{"type":"activity","seq":3,"kind":"chats","text":"Leggo le tue chat"}
+{"type":"sentence","seq":4,"id":"s7","text":"Rendering ha finito tre versioni della cucina."}
+{"type":"audio","seq":5,"id":"s7","rate":24000}
+{"type":"permission_request","seq":6,"id":"p2","sentence":"s8","question":"Chiudo Discord, Steam ed Edge?","details":"Stop-Process …","risk":"high","expiresAt":"2026-12-22T09:43:00Z"}
+{"type":"permission_resolved","seq":7,"id":"p2","outcome":"allowed"}
+{"type":"phone_request","seq":8,"id":"r3","op":"alarm_add","args":{"hour":7,"minute":30,"weekdays":[2,3,4,5,6],"label":"Sveglia"},"expiresAt":"…"}
+{"type":"show_chat","seq":9,"chatId":"<guid>","image":"12"}
+{"type":"turn_end","seq":10,"outcome":"done","error":null,"text":null}
+{"type":"ended","seq":11,"text":"…"}
+```
+
+- `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono). Sentences keep their order; the sounds too.
+- `activity.kind`: `screen`, `phone`, `chats`, `web`, `files`, `command`, `agenda`, `other`.
+- `permission_request`: `question` is written to be read aloud. `risk` is decided by the bridge: `high` needs the button, a spoken yes is not enough. No answer before `expiresAt` means no.
+- `turn_end.outcome`: `done`, `interrupted` or `error`; `error` is `login`, `limit`, `network`, `missing` or `unknown`, with a sentence for the user in `text`.
+- `phone_request`: the phone does it and answers within 10 s, at most once per `id`:
+
+| `op` | `args` | `result` |
+|---|---|---|
+| `agenda_list` | `{"from":"2026-12-22","to":"2026-12-28"}` | `{"events":[{"id","title","start","end","priority","done","notes"}]}` |
+| `agenda_add` | `{"title","start":"2026-12-23T15:00","end","priority","notes","reminderMinutes"}` | `{"id":"…"}` |
+| `agenda_update` | `{"id", …fields to change…}` | `{}` |
+| `agenda_delete` | `{"id"}` | `{}` |
+| `alarms_list` | `{}` | `{"alarms":[{"id","hour","minute","weekdays":[2,3],"label","enabled"}]}` (`weekdays`: 1 = Sunday … 7 = Saturday, empty = once) |
+| `alarm_add` | `{"hour","minute","weekdays","label"}` | `{"id":"…"}` |
+| `alarm_set_enabled` | `{"id","enabled"}` | `{}` |
+| `alarm_delete` | `{"id"}` | `{}` |
+
+During a call Claude can, without asking: list, read and search the PC's chats, look at their pictures and at the screens, read files, search the web, read the agenda and the alarms. Everything else goes through `permission_request`.
+
+## Older routes, kept for app 1.0
 
 | Route | Response |
 |---|---|
 | `GET /sessions?limit=50` | `[{"id":"<guid>","cwd":"C:\\…","title":"…","updatedAt":"…","messageCount":13}]`, newest first |
 | `GET /sessions/{id}` | `{"summary":{…},"messages":[{"role":"user"|"assistant","text":"…","timestamp":"…"}]}` · `404` · `400` invalid id |
 
-## Chat — WebSocket `GET /ws/chat?token=…`
+### Chat — WebSocket `GET /ws/chat?token=…`
 
 Phone → bridge:
 
