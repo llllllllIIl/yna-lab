@@ -216,7 +216,8 @@ Bridge → phone:
 {"type":"busy"}
 ```
 
-- One run at a time on the whole PC: another `user_message` during a run gets `busy`.
+- One run at a time on the whole PC: another `user_message` during a run gets `busy`. After `done` or `stop`, while Claude is still closing, one `user_message` is kept and starts by itself.
+- `isError`: the `assistant_text` before it says in Italian what went wrong.
 - `permission_request`: show Allow/Deny. No answer within 120 s, or a dropped connection, means Deny.
 - Reading and searching files needs no permission; everything else goes through `permission_request`.
 

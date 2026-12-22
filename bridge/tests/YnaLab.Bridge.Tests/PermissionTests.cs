@@ -88,6 +88,32 @@ public class PermissionTests
     }
 
     [Fact]
+    public async Task Another_socket_that_closes_does_not_answer_for_the_user()
+    {
+        bool? result = null;
+        PermissionBroker? broker = null;
+        var runner = new FakeRunner
+        {
+            Behavior = async (_, emit, ct) =>
+            {
+                result = await broker!.RequestAsync("Bash", "x", ct);
+                await emit(new Finished("s1", false));
+            },
+        };
+        using var app = new TestApp(s => s.AddSingleton<IClaudeRunner>(runner));
+        broker = app.Services.GetRequiredService<PermissionBroker>();
+        var old = await WsClient.ConnectAsync(app, "/ws/chat");
+        await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
+        await ws.SendAsync(new { type = "user_message", text = "x" });
+        var request = await ws.ReceiveTypeAsync("permission_request");
+        await old.Socket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
+
+        await ws.SendAsync(new { type = "permission_response", id = request.GetProperty("id").GetString(), allow = true });
+        await ws.ReceiveTypeAsync("done");
+        Assert.True(result);
+    }
+
+    [Fact]
     public async Task Socket_close_denies_pending()
     {
         var outcome = new TaskCompletionSource<bool>();

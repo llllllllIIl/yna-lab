@@ -8,7 +8,33 @@ namespace YnaLab.Bridge.Chat;
 /// <summary>Only one Claude run at a time on this PC, whichever phone connection asks.</summary>
 public sealed class ChatGate
 {
+    private volatile bool _ending;
+    private int _waiting;
+
     public SemaphoreSlim Semaphore { get; } = new(1, 1);
+
+    /// <summary>The run has given its answer or was stopped, but Claude Code takes up to some seconds to close.</summary>
+    public void Ending() => _ending = true;
+
+    public void Leave()
+    {
+        _ending = false;
+        Semaphore.Release();
+    }
+
+    /// <summary>Enters at once, or when the run that is ending has closed: one can wait. Null when Claude is really busy.</summary>
+    public Task? Enter(CancellationToken ct)
+    {
+        var ending = _ending; // read first: the run can close right now
+        if (Semaphore.Wait(0, CancellationToken.None)) return Task.CompletedTask;
+        return ending && Interlocked.Exchange(ref _waiting, 1) == 0 ? WaitAsync(ct) : null;
+    }
+
+    private async Task WaitAsync(CancellationToken ct)
+    {
+        try { await Semaphore.WaitAsync(ct); }
+        finally { Volatile.Write(ref _waiting, 0); }
+    }
 }
 
 /// <summary>
@@ -54,16 +80,19 @@ public sealed class ChatHub(
                 switch (StreamJsonParser.Str(root, "type"))
                 {
                     case "user_message":
-                        if (runTask is { IsCompleted: false } || !gate.Semaphore.Wait(0))
+                        var next = CancellationTokenSource.CreateLinkedTokenSource(aborted);
+                        if (gate.Enter(next.Token) is not { } entered)
                         {
+                            next.Dispose();
                             await connection.SendAsync(new { type = "busy" });
                             break;
                         }
-                        runCts = CancellationTokenSource.CreateLinkedTokenSource(aborted);
-                        runTask = RunAsync(connection, root, runCts.Token);
+                        runCts = next;
+                        runTask = RunAsync(connection, root, entered, next.Token);
                         break;
 
                     case "stop":
+                        if (runTask is { IsCompleted: false }) gate.Ending();
                         runCts?.Cancel();
                         break;
 
@@ -77,8 +106,12 @@ public sealed class ChatHub(
         catch (WebSocketException) { }
         finally
         {
-            runCts?.Cancel();
-            OnClosed(connection);
+            if (runTask is { IsCompleted: false })
+            {
+                gate.Ending();
+                runCts?.Cancel();
+                broker.DenyAll();
+            }
             if (socket.State == WebSocketState.CloseReceived)
             {
                 try { await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None); }
@@ -102,10 +135,17 @@ public sealed class ChatHub(
         }
     }
 
-    private void OnClosed(Connection connection) => broker.DenyAll();
-
-    private async Task RunAsync(Connection connection, JsonElement request, CancellationToken ct)
+    private async Task RunAsync(Connection connection, JsonElement request, Task entered, CancellationToken ct)
     {
+        try
+        {
+            await entered;
+        }
+        catch (OperationCanceledException)
+        {
+            await connection.TrySendAsync(new { type = "done", sessionId = (string?)null, isError = false, stopped = true });
+            return;
+        }
         try
         {
             var text = StreamJsonParser.Str(request, "text") ?? "";
@@ -129,7 +169,11 @@ public sealed class ChatHub(
             var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen));
             using var attached = broker.Attach(req => connection.SendAsync(
                 new { type = "permission_request", id = req.Id, toolName = req.ToolName, summary = req.Summary }));
-            await runner.RunAsync(run, ev => connection.SendAsync(ToMessage(ev)), ct);
+            await runner.RunAsync(run, ev =>
+            {
+                if (ev is Finished) gate.Ending();
+                return connection.SendAsync(ToMessage(ev));
+            }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -142,7 +186,7 @@ public sealed class ChatHub(
         }
         finally
         {
-            gate.Semaphore.Release();
+            gate.Leave();
         }
     }
 
