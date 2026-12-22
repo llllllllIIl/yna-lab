@@ -43,6 +43,7 @@ builder.Services.AddSingleton<EqState>();
 builder.Services.AddSingleton<AudioBroadcaster>();
 builder.Services.AddSingleton<IStreamingState>(sp => sp.GetRequiredService<AudioBroadcaster>());
 builder.Services.AddSingleton<ShutdownState>();
+builder.Services.AddSingleton<SleepRequest>();
 builder.Services.TryAddSingleton<IClaudeRunner, ClaudeRunner>();
 builder.Services.AddSingleton<ChatGate>();
 builder.Services.TryAddSingleton<IScreens, WindowsScreens>();
