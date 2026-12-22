@@ -17,6 +17,7 @@ struct YNALabApp: App {
                 .environment(app.events)
                 .environment(app.avatar)
                 .environment(app.dictation)
+                .environment(app.voices)
                 .environment(app.inbox)
                 .environment(app.pc)
                 .environment(app.music)
