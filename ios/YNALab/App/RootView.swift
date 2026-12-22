@@ -35,6 +35,7 @@ struct RootView: View {
             if unpaired { router.cover = .pairing }
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .task { LaunchOptions.sayReady() }
     }
 
     private var sections: some View {

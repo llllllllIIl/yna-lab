@@ -11,6 +11,12 @@ enum LaunchOptions {
     /// How the PC is: "off" (it does not answer) or "none" (never paired). Normally it is there.
     static let pc = text("pc")
 
+    /// Tells the script that the first page is on screen, so that it does not photograph a slow start.
+    static func sayReady() {
+        guard demo else { return }
+        try? Data().write(to: URL.temporaryDirectory.appending(path: "ready"))
+    }
+
     private static func flag(_ name: String) -> Bool {
         #if targetEnvironment(simulator)
         UserDefaults.standard.bool(forKey: name)

@@ -14,14 +14,18 @@ xcrun simctl status_bar "$SIM" override --time 9:41 --batteryState charged --bat
 xcrun simctl install "$SIM" "$APP" || exit 1
 xcrun simctl addmedia "$SIM" "$HERE"/media/photos/* || echo "::warning::the sample photos were not added"
 for service in photos microphone; do xcrun simctl privacy "$SIM" grant $service $ID; done
+READY=$(xcrun simctl get_app_container "$SIM" $ID data)/tmp/ready  # written by the app when its first page is on screen
 
 while IFS='|' read -r name wait scenario args; do
   name=$(echo $name); scenario=$(echo $scenario)
   [[ -z $name || $name == \#* ]] && continue
   [[ $name =~ $ONLY ]] || continue
   curl -s -o /dev/null -X POST -d "{\"scenario\":\"${scenario:-normal}\"}" http://127.0.0.1:8765/demo
+  rm -f "$READY"
   # shellcheck disable=SC2086
   pid=$(xcrun simctl launch --terminate-running-process "$SIM" $ID -demo YES -AppleLanguages "(it)" -AppleLocale it_IT $args | sed -n 's/.*: //p')
+  for _ in $(seq 60); do [[ -f $READY ]] && break; sleep 0.5; done
+  [[ -f $READY ]] || echo "::warning::$name: the app was slow to open"
   sleep "$wait"
   # An app in the simulator is an ordinary process of the Mac.
   if [[ -z $pid ]] || ! kill -0 "$pid" 2> /dev/null; then echo "::error::the app is not running in the state $name"; echo "$name: the app is not running" >> "$OUT/screens.log"; BAD=1; fi

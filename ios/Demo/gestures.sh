@@ -5,7 +5,8 @@ set -uo pipefail
 SIM=$1; mkdir -p "$2"; OUT=$(cd "$2" && pwd); HERE=$(cd "$(dirname "$0")" && pwd)
 ONLY=()
 IFS=',' read -ra NAMES <<< "${3:-}"
-for name in "${NAMES[@]}"; do ONLY+=("-only-testing:YNALabUITests/$name"); done
+# The bash of macOS stops at an empty list, hence the odd expansion.
+for name in ${NAMES[@]+"${NAMES[@]}"}; do ONLY+=("-only-testing:YNALabUITests/$name"); done
 [[ ${#ONLY[@]} -eq 0 ]] && ONLY=(-only-testing:YNALabUITests)
 
 python3 "$HERE/demo_pc.py" 8765 > "$OUT/demo-pc.log" 2>&1 &
