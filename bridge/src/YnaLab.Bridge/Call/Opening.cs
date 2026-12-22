@@ -15,6 +15,7 @@ internal static partial class Opening
     private static readonly HashSet<string> Scripts = new(StringComparer.OrdinalIgnoreCase)
     {
         ".ps1", ".psm1", ".bat", ".cmd", ".com", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh", ".hta", ".scr", ".reg", ".lnk", ".url", ".pif", ".py", ".jar", ".cpl", ".inf", ".dll",
+        ".chm", ".msc", ".sct", ".application", ".appref-ms", ".settingcontent-ms", ".docm", ".xlsm", ".pptm", ".xll", ".iso", ".img", ".vhd", ".vhdx",
     };
 
     private static readonly HashSet<string> Installers = new(StringComparer.OrdinalIgnoreCase) { ".msi", ".msix", ".msixbundle", ".appx", ".appxbundle", ".msp" };
@@ -73,6 +74,8 @@ internal static partial class Opening
             return RiskVerdict.High(RiskReason.RunOther);
         if (KnownCommands.ReasonOf(name, arguments) is var reason and not RiskReason.Unclear) return RiskVerdict.High(reason);
         if (arguments.Count > 0 && !Programs.Contains(name)) return RiskVerdict.High(RiskReason.Unclear);
+        // blender --python, chrome --load-extension; and explorer runs what it is given.
+        if (arguments.Any(w => Option().IsMatch(w.Text) || name == "explorer" && IsRunnable(w.Text))) return RiskVerdict.High(RiskReason.RunOther);
         return RiskVerdict.Normal;
     }
 
@@ -84,6 +87,9 @@ internal static partial class Opening
 
     [GeneratedRegex(@"^([A-Za-z][A-Za-z0-9+.-]+):")]
     private static partial Regex Scheme();
+
+    [GeneratedRegex(@"(^|\s)--?[A-Za-z]")]
+    private static partial Regex Option();
 
     [GeneratedRegex(@"setup|install|unins|update", RegexOptions.IgnoreCase)]
     private static partial Regex Installer();

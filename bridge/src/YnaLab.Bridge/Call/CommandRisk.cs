@@ -51,8 +51,17 @@ public static partial class CommandRisk
         if (string.IsNullOrWhiteSpace(command)) return RiskVerdict.High(RiskReason.Unclear);
         if (PowerShellScanner.Scan(command) is not { } statements)
             return RiskVerdict.High(RiskReason.Unclear).Worst(ReasonsInText(command));
-        return statements.Aggregate(RiskVerdict.Low, (worst, s) => worst.Worst(OfStatement(s)));
+        var verdict = statements.Aggregate(RiskVerdict.Low, (worst, s) => worst.Worst(OfStatement(s)));
+        // The place can be written far from the change: Set-Location C:\Windows; New-Item a.txt
+        return statements.Any(ChangesFiles) && (SensitivePaths.Contains(command) || command.Contains("startup", StringComparison.OrdinalIgnoreCase))
+            ? verdict.Worst(RiskVerdict.High(RiskReason.WindowsSettings))
+            : verdict;
     }
+
+    private static bool ChangesFiles(PsStatement s) =>
+        s.Redirects.Any(r => r.Append)
+        || s.Words.Any(w => (s.Called || !w.Quoted) && KnownCommands.FileChanges.Contains(KnownCommands.NameOf(w.Text)))
+        || HasParameter(s.Words, "outfile");
 
     /// <summary>For a text that cannot be split into commands: at least say the worst that it names.</summary>
     private static RiskVerdict ReasonsInText(string command) =>
@@ -65,7 +74,8 @@ public static partial class CommandRisk
         foreach (var method in s.Methods.Where(m => !KnownCommands.HarmlessMembers.Contains(m)))
             verdict = verdict.Worst(RiskVerdict.High(KnownCommands.ReasonOfMethod(method)));
         foreach (var redirect in s.Redirects.Where(r => r.Target.ToLowerInvariant() is not ("$null" or "nul")))
-            verdict = verdict.Worst(redirect.Append && !SensitivePaths.Contains(redirect.Target) ? RiskVerdict.Normal : RiskVerdict.High(RiskReason.Overwrite));
+            verdict = verdict.Worst(!redirect.Append || SensitivePaths.Contains(redirect.Target) ? RiskVerdict.High(RiskReason.Overwrite)
+                : Opening.IsRunnable(redirect.Target) ? RiskVerdict.High(RiskReason.RunOther) : RiskVerdict.Normal);
         if (s.Words.Any(w => w.Text == "--%")) verdict = verdict.Worst(RiskVerdict.High(RiskReason.Unclear));
         return verdict.Worst(OfWords(s.Words, s.Called, s.InTable));
     }
@@ -106,6 +116,8 @@ public static partial class CommandRisk
         if (first.Broken || first.Expands) return RiskVerdict.High(KnownCommands.ReasonOf(name, arguments));
         if (first.Text.Contains('\\') && name.Contains('\\') || first.Text.Contains('/')) return Opening.Of(first, arguments, typed: true);
 
+        if (first.Text.EndsWith("sort.exe", StringComparison.OrdinalIgnoreCase)) return RiskVerdict.High(RiskReason.Overwrite); // not Sort-Object: it can write
+        if (KnownCommands.AsksTheNetwork(name) && arguments.Any(w => w.Expands)) return RiskVerdict.High(RiskReason.Send); // a name to look up can carry a file
         if (KnownCommands.Looks(name, arguments)) return RiskVerdict.Low;
         if (arguments.Any(w => !w.Quoted && Splat().IsMatch(w.Text))) return RiskVerdict.High(RiskReason.Unclear);
         return name switch
@@ -128,7 +140,7 @@ public static partial class CommandRisk
 
     private static RiskVerdict Creating(IReadOnlyList<PsWord> arguments)
     {
-        var type = ValueOf(arguments, "itemtype")?.ToLowerInvariant();
+        var type = (ValueOf(arguments, "itemtype") ?? ValueOf(arguments, "type"))?.ToLowerInvariant();
         if (type is not (null or "file" or "directory")) return RiskVerdict.High(RiskReason.Unclear); // links can point anywhere
         return Touching(arguments, forced: type != "directory" && HasParameter(arguments, "force"));
     }
@@ -136,6 +148,7 @@ public static partial class CommandRisk
     private static RiskVerdict Touching(IReadOnlyList<PsWord> arguments, bool forced)
     {
         if (arguments.Any(w => SensitivePaths.Contains(w.Text))) return RiskVerdict.High(RiskReason.WindowsSettings);
+        if (arguments.Any(w => Opening.IsRunnable(w.Text))) return RiskVerdict.High(RiskReason.RunOther);
         return forced ? RiskVerdict.High(RiskReason.Overwrite) : RiskVerdict.Normal;
     }
 
@@ -166,7 +179,7 @@ public static partial class CommandRisk
     private static bool IsParameter(PsWord word, string name) =>
         word.IsParameter && name.StartsWith(word.Text[1..].Split(':')[0], StringComparison.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"^(\[[\w.\[\]]+\])?\$(env:|global:|script:|local:)?\w+(\+|-)?$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(\[[\w.\[\]]+\])?\$(global:|script:|local:)?\w+(\+|-)?$", RegexOptions.IgnoreCase)]
     private static partial Regex Variable();
 
     [GeneratedRegex(@"^\.\w+(\.\w+)*$")]

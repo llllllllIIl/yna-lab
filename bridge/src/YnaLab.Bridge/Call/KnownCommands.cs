@@ -59,6 +59,15 @@ internal static class KnownCommands
             || allowed.Contains(arguments[0].Text) && !arguments.Any(w => w.Text.StartsWith("--output", StringComparison.OrdinalIgnoreCase) || w.Text == "--ext-diff");
     }
 
+    /// <summary>What can be a small change, if the place is not a delicate one.</summary>
+    public static readonly HashSet<string> FileChanges = Set("""
+        new-item ni mkdir md add-content ac rename-item rni ren move-item mi mv move expand-archive compress-archive
+        """);
+
+    private static readonly HashSet<string> Network = Set("ping tracert nslookup resolve-dnsname test-netconnection test-connection invoke-webrequest iwr wget");
+
+    public static bool AsksTheNetwork(string name) => Network.Contains(name);
+
     private static readonly (RiskReason Reason, HashSet<string> Names)[] Dangers =
     [
         (RiskReason.Delete, Set("ri rm del erase rd rmdir clear-content clc clear-recyclebin format format-volume clear-disk diskpart vssadmin cipher initialize-disk remove-partition")),
