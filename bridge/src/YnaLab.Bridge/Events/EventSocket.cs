@@ -26,7 +26,7 @@ internal sealed class EventSocket(EventBus bus, Notifications notifications, ICh
             await events.RunAsync(socket, since, http.RequestAborted);
         });
 
-    private async Task RunAsync(WebSocket socket, long? since, CancellationToken aborted)
+    internal async Task RunAsync(WebSocket socket, long? since, CancellationToken aborted)
     {
         using var closing = CancellationTokenSource.CreateLinkedTokenSource(aborted);
         var listener = new EventListener();
@@ -38,9 +38,9 @@ internal sealed class EventSocket(EventBus bus, Notifications notifications, ICh
         catch (Exception e) when (e is WebSocketException or OperationCanceledException) { }
         finally
         {
-            bus.Leave(listener);
             await closing.CancelAsync();
             await sending;
+            bus.Leave(listener); // last, because a phone that was behind joins again while sending
         }
         if (socket.State == WebSocketState.CloseReceived)
         {

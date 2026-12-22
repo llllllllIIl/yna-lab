@@ -1,3 +1,4 @@
+using System.Net.WebSockets;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Events;
@@ -287,6 +288,51 @@ public sealed class EventTests : IDisposable
     }
 
     private static MediaState Playing(long positionMs) => new("Canzone", "Artista", null, 200_000, positionMs, true, false, "off", "Spotify", false, false);
+
+    [Fact]
+    public async Task A_slow_phone_that_goes_away_while_it_starts_again_is_not_counted_forever()
+    {
+        var bus = _lab.Get<EventBus>();
+        var phone = new SlowPhone();
+        var running = _lab.Get<EventSocket>().RunAsync(phone, null, CancellationToken.None);
+        for (var i = 0; i < 300; i++) bus.Publish(new { type = "read", ids = Array.Empty<string>(), unread = 0 });
+        await phone.IsTaking.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        phone.GoesAway.SetResult();
+        await running.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(0, bus.Listeners);
+    }
+
+    /// <summary>Takes hello, then stops at the first event until the bridge gives up: that one still goes through.</summary>
+    private sealed class SlowPhone : WebSocket
+    {
+        private int _taken;
+        public TaskCompletionSource IsTaking { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource GoesAway { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async Task SendAsync(ArraySegment<byte> buffer, WebSocketMessageType type, bool isEnd, CancellationToken ct)
+        {
+            if (++_taken == 1) return;
+            ct.ThrowIfCancellationRequested();
+            IsTaking.TrySetResult();
+            try { await Task.Delay(Timeout.Infinite, ct); }
+            catch (OperationCanceledException) { }
+        }
+
+        public override async Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken ct)
+        {
+            await GoesAway.Task.WaitAsync(ct);
+            return new WebSocketReceiveResult(0, WebSocketMessageType.Close, true);
+        }
+
+        public override WebSocketCloseStatus? CloseStatus => null;
+        public override string? CloseStatusDescription => null;
+        public override string? SubProtocol => null;
+        public override WebSocketState State => WebSocketState.Open;
+        public override void Abort() { }
+        public override void Dispose() { }
+        public override Task CloseAsync(WebSocketCloseStatus status, string? description, CancellationToken ct) => Task.CompletedTask;
+        public override Task CloseOutputAsync(WebSocketCloseStatus status, string? description, CancellationToken ct) => Task.CompletedTask;
+    }
 
     private static async Task UntilAsync(Func<bool> condition)
     {
