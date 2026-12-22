@@ -5,6 +5,8 @@ import re
 import traceback
 import uuid
 
+from server import Response
+
 from . import conversation, voices
 from .state import app, area, live, now, scenario, spawn, stamp
 
@@ -21,8 +23,8 @@ TROUBLE = {
 
 @area("call")
 def call():
-    """patience: seconds to answer Claude's question; tidy: the useless programs are closed."""
-    return {"calls": {}, "patience": 120, "trouble": None, "running": False, "tidy": False}
+    """patience: seconds to answer Claude's question; tidy: the useless programs are closed; received: for the tests."""
+    return {"calls": {}, "patience": 120, "trouble": None, "running": False, "tidy": False, "received": []}
 
 
 scenario("approval-expiring", call={"patience": 25})
@@ -144,6 +146,7 @@ class Call:
         self.turn = None
 
     def receive(self, m):
+        live.call["received"].append(m)
         kind, id = m.get("type"), m.get("id")
         self.context.update(m.get("context") or {})
         if kind == "say":
@@ -185,6 +188,19 @@ class Call:
         self.end()
 
 
+@app.route("GET", "/demo/call")
+def received(r):
+    """What the phone sent during the calls, oldest first, for the tests."""
+    return Response(live.call["received"])
+
+
+@app.route("POST", "/demo/call/drop")
+async def drop(r):
+    """The connection falls, as when the phone changes network; the call waits for the phone."""
+    await app.hang_up()
+    return Response({"ok": True})
+
+
 @app.socket("/ws/call")
 async def talk(s):
     hello = await s.receive()
@@ -194,6 +210,7 @@ async def talk(s):
     resumed = id in calls
     for other in [c for c in calls.values() if c.id != id]:
         other.end("È iniziata un'altra chiamata.")
+    live.call["received"].append(hello)
     call = calls[id] = calls.get(id) or Call(hello)
     call.context.update(hello.get("context") or {})
     queue = call.attach(int(hello.get("lastSeq") or 0), resumed)
@@ -213,6 +230,7 @@ async def talk(s):
     try:
         async for m in s:
             if isinstance(m, dict) and m.get("type") == "bye":
+                live.call["received"].append(m)
                 return call.end()
             if isinstance(m, dict):
                 call.receive(m)

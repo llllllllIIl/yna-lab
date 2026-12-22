@@ -9,6 +9,7 @@ final class CallVoice {
     var onProgress: (Double) -> Void = { _ in }
     var onEnd: (String) -> Void = { _ in }
 
+    @MainActor
     private final class Item {
         let spoken: CallMachine.Spoken
         /// Its sound may still come from the PC.
@@ -231,8 +232,9 @@ enum Cue {
             let count = Int(note.seconds * rate)
             for n in 0..<count {
                 // It rises and falls like a bell, without clicks at the ends.
-                let shape = pow(sin(.pi * Double(n) / Double(count)), 2)
-                samples[i] = note.frequency == 0 ? 0 : Float(loudness * shape * sin(2 * .pi * note.frequency * Double(n) / rate))
+                let shape = pow(sin(Double.pi * Double(n) / Double(count)), 2)
+                let angle = 2 * Double.pi * note.frequency * Double(n) / rate
+                samples[i] = Float(loudness * shape * sin(angle)) // no frequency, no sound
                 i += 1
             }
         }

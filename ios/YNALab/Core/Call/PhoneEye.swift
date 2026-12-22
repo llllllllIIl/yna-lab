@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 
 /// Shows Claude what the user shows: the iPhone's screen, recorded by iOS, or its camera. About a picture a second goes to
@@ -11,7 +10,7 @@ final class PhoneEye {
     private let client: @MainActor () -> BridgeClient
     private var sight = CallScene.Sight.none
     private var receiver: FrameReceiver?
-    private(set) var camera: CallCamera?
+    private var camera: CallCamera?
     private var isSeen = false
     private var isSending = false
     /// The newest picture that waits for the one before to be sent; older ones are useless.
@@ -118,19 +117,4 @@ final class PhoneEye {
         PhoneLog.info(.call, "phone seen", ["on": "\(now)"])
         onSeen(now)
     }
-}
-
-/// The recording extension of this app, whatever name the installation gave it: AltStore puts the team in the identifier.
-enum BroadcastExtension {
-    /// nil: the app was installed without it.
-    static let identifier: String? = {
-        guard let folder = Bundle.main.builtInPlugInsURL,
-              let items = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return nil }
-        for url in items where url.pathExtension == "appex" {
-            guard let bundle = Bundle(url: url), let info = bundle.object(forInfoDictionaryKey: "NSExtension") as? [String: Any],
-                  info["NSExtensionPointIdentifier"] as? String == "com.apple.broadcast-services-upload" else { continue }
-            return bundle.bundleIdentifier
-        }
-        return nil
-    }()
 }

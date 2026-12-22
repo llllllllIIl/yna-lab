@@ -30,6 +30,8 @@ final class VoiceEngine: VoiceOutput, @unchecked Sendable {
     private var isMuted = false
     private var isHeld = false
     private var lastPosition = 0.0
+    /// Flushes asked and not done yet: until then the player still counts from the old beginning.
+    private var flushes = 0
     private var echo = false
     /// From the player to the ear, in samples.
     private var latency: Int64 = 0
@@ -150,6 +152,7 @@ final class VoiceEngine: VoiceOutput, @unchecked Sendable {
 
     var position: Double {
         lock.withLock {
+            guard flushes == 0 else { return 0 }
             if !isHeld, let sample = Self.sample(of: player) { lastPosition = Double(sample) / VoiceFormat.output.sampleRate }
             return lastPosition
         }
@@ -168,15 +171,17 @@ final class VoiceEngine: VoiceOutput, @unchecked Sendable {
     }
 
     func flush() {
+        lock.withLock { flushes += 1 }
         queue.async { [self] in
             generation += 1
             mouth.reset()
+            player?.stop()
+            play()
             lock.withLock {
                 lastPosition = 0
                 isHeld = false
+                flushes -= 1
             }
-            player?.stop()
-            play()
         }
     }
 

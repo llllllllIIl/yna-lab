@@ -1,4 +1,3 @@
-import AVFoundation
 import Foundation
 import Observation
 
@@ -81,9 +80,6 @@ final class CallCenter {
     func look(at sight: CallScene.Sight) {
         if let live { live.look(at: sight) } else { scene.sight = sight }
     }
-
-    /// The camera while Claude looks through it, to show it on screen.
-    var camera: AVCaptureSession? { live?.eye.camera?.session }
 
     /// "Leggi questa chat", from the list of the chats.
     func read(chat id: String) { live?.read(chat: id) }

@@ -3,10 +3,9 @@ import CoreImage
 import ImageIO
 import UIKit
 
-/// The iPhone's camera as Claude's eye. The session can also be shown on screen.
+/// The iPhone's camera as Claude's eye.
 final class CallCamera: NSObject, @unchecked Sendable {
-    let session = AVCaptureSession()
-
+    private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "call.camera", qos: .userInitiated)
     private let handler: @MainActor @Sendable (Data?) -> Void
     private let shrinker = PictureShrinker()

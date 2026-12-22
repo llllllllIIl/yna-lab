@@ -8,6 +8,8 @@ It pairs with the code 123456, or directly with the token "demo". What it shows 
     curl localhost:8765/demo                                       the scenarios
     curl localhost:8765/demo -d '{"scenario":"working"}'           starts one, from the beginning
     curl localhost:8765/demo/input                                 what the phone did on the remote screen
+    curl localhost:8765/demo/call                                  what the phone sent during the calls
+    curl -X POST localhost:8765/demo/call/drop                     every connection falls
 
 Every area of the contract is a file in pc/, with its own data and scenarios; state.py says how to add one.
 """

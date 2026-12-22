@@ -241,8 +241,9 @@ struct CallMachine {
         if heldSince != nil { return .listening }
         if let saying, let spoken = queue.first(where: { $0.id == saying }), spoken.kind != .filler { return .speaking }
         if open != nil { return .waiting }
-        if isRunning || !outbox.isEmpty { return activity.map { .working($0.text) } ?? .thinking }
-        return .listening
+        guard isRunning || !outbox.isEmpty else { return .listening }
+        if let activity { return .working(activity.text) }
+        return .thinking
     }
 
     // MARK: From the PC
@@ -277,6 +278,7 @@ struct CallMachine {
 
     private mutating func ready(resumed: Bool, running: Bool, approvals: [FromPC.Question]) {
         let first = scene.startedAt == nil
+        let unsent = outbox.map(\.id)
         let away = now - linkSince
         link = .online
         linkSince = now
@@ -317,7 +319,7 @@ struct CallMachine {
         for (id, result) in results where now - result.at < 12 {
             if let value = result.0 { effects.append(.send(.result(id: id, value))) }
         }
-        for i in outbox.indices { send(i) }
+        for i in outbox.indices where unsent.contains(outbox[i].id) { send(i) }
     }
 
     private mutating func greet() {
@@ -545,8 +547,8 @@ struct CallMachine {
         if open != nil {
             // A clear no counts already now; a yes waits for the end of the sentence.
             if VoiceConsent.isPlainNo(text) { plainNoSince = plainNoSince ?? now } else { plainNoSince = nil }
-        } else if heldSince != nil || saying != nil {
-            stopClaude()
+        } else if heldSince != nil || saying != nil || !queue.isEmpty && VoiceConsent.words(of: text).count > 1 {
+            stopClaude() // also between two of its sentences
         }
     }
 
@@ -710,7 +712,14 @@ struct CallMachine {
         if link == .online { effects.append(.send(.permission(id: id, allow: allow))) }
         effects.append(.withdraw(id))
         effects.append(.log("answered", ["allow": "\(allow)", "by": way]))
+        askNext()
         showRequest()
+    }
+
+    /// Another question was waiting, and was silenced with this one.
+    private mutating func askNext() {
+        guard let i = requests.firstIndex(where: { $0.isOpen && $0.approval.answer == nil }), !requests[i].wasHeard else { return }
+        if !queue.contains(where: { $0.id == requests[i].sentence }) { askAgain(i) }
     }
 
     private mutating func resolved(_ id: String, _ outcome: CallScene.Approval.Outcome) {
@@ -724,7 +733,10 @@ struct CallMachine {
         plainNoSince = nil
         effects.append(.withdraw(requests[i].approval.id))
         effects.append(.log("question closed", ["outcome": "\(outcome)"]))
-        if outcome == .expired || outcome == .cancelled, queue.contains(where: { $0.id == requests[i].sentence }) { silence() }
+        if outcome == .expired || outcome == .cancelled, queue.contains(where: { $0.id == requests[i].sentence }) {
+            silence()
+            askNext()
+        }
         showRequest()
     }
 
@@ -764,7 +776,7 @@ struct CallMachine {
     }
 
     private mutating func fillSilence() {
-        guard isRunning, link == .online, hasSound, queue.isEmpty, open == nil, heldSince == nil else { return }
+        guard isRunning, link == .online, hasSound, queue.isEmpty, open == nil, heldSince == nil, now - lastVoice > 1 else { return }
         guard let phrase = phrases.next(waiting: now - lastSound, kind: activity?.kind, at: now) else { return }
         speak(phrase, .filler)
     }

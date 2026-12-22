@@ -8,7 +8,7 @@ final class LiveCall {
     var onScene: (CallScene) -> Void = { _ in }
     var onEnd: (String?) -> Void = { _ in }
 
-    let eye: PhoneEye
+    private let eye: PhoneEye
     private let app: AppModel
     private let kind: CallKind
     private var machine: CallMachine
@@ -108,6 +108,10 @@ final class LiveCall {
             async let ears: Void = startListening()
             await sound.start()
             await ears
+            #if !targetEnvironment(simulator)
+            // Claude can ask for something also when the phone is in a pocket.
+            if !Task.isCancelled, await app.notifications.isAllowed() == nil { _ = await app.notifications.askPermission() }
+            #endif
         }
     }
 
@@ -387,7 +391,8 @@ final class LiveCall {
     private func watchTheApp() {
         func watch(_ name: Notification.Name, _ action: @escaping @MainActor @Sendable (LiveCall) -> Void) {
             watchers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { if let self { action(self) } }
+                guard let self else { return }
+                MainActor.assumeIsolated { action(self) }
             })
         }
         isInFront = UIApplication.shared.applicationState != .background

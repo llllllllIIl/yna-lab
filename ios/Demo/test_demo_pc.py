@@ -443,6 +443,15 @@ class Calls(Test):
             self.assertEqual((seen[2]["chatId"], seen[2]["image"], seen[-1]["outcome"]), (RENDERING, "12", "done"))
             self.assertEqual([m["seq"] for m in seen], list(range(2, 8)))
 
+    def test_what_the_phone_sent_and_a_drop(self):
+        with call(id="call-1") as phone:
+            say(phone, "Ciao")
+            phone.until("turn_end")
+            self.assertEqual([m["type"] for m in get("/demo/call")], ["hello", "say"])
+            ask("POST", "/demo/call/drop")
+        with call(id="call-1", last=99) as phone:
+            self.assertTrue(phone.next()["resumed"])
+
     def test_every_chat_by_name(self):
         for name, words in (("i testi per il sito", "Tono ironico o più diretto?"), ("il backup delle foto", "Sta ancora lavorando: copia le foto di agosto."),
                             ("il montaggio", "Ecco i due fotogrammi.")):
