@@ -307,6 +307,56 @@ Phone → bridge (text; `x`, `y` from 0 to 1 on the chosen screen):
 
 Keys: `enter`, `backspace`, `tab`, `escape`, `delete`, arrows `up/down/left/right`, `home`, `end`, `pageup`, `pagedown`, `space`, `f1`…`f12`, letters and digits, with `ctrl+`, `alt+`, `shift+`, `win+`. A held mouse button is released if the connection drops.
 
+### WebSocket `GET /ws/video?token=…&screen=0&codec=h264|jpeg`
+
+The new app sees and uses a monitor through this one: H.264 at full size, made by the graphics card, with a few hundredths of a second of delay. `codec=jpeg` asks for single pictures, for a phone or a PC that cannot do better; the bridge can also decide it by itself. One connection is one monitor.
+
+Bridge → phone, text:
+
+```json
+{"type":"video","epoch":1,"codec":"h264","x":-1920,"y":0,"width":1920,"height":1080,"videoWidth":1920,"videoHeight":1080}
+{"type":"state","state":"ok"}
+{"type":"cursor","x":812,"y":440,"visible":true}
+{"type":"cursorShape","id":3,"w":32,"h":32,"hotX":0,"hotY":0,"rgba":"<base64>"}
+{"type":"cursorShape","id":3}
+{"type":"pong","t":123456.7,"kbps":8000,"rtt":6,"queue":0}
+{"type":"error","message":"…"}
+```
+
+- `video` comes before the first picture and again when the size, the monitor or the codec changes (`epoch` grows). `x`, `y`, `width`, `height` are the monitor in pixels.
+- `state`: `ok`, `locked` (the PC shows the lock screen or a Windows confirmation: it cannot be seen or used from here), `elevated` (the program in front runs as administrator and ignores the input), `missing` (the monitor is not there) or `retry`.
+- The pointer is not in the picture: `cursor` is its hot spot in pixels of this monitor. A shape is sent once, later only its `id`.
+
+Bridge → phone, **binary**, little-endian:
+
+| Offset | Type | Field |
+|---|---|---|
+| 0 | u8 | 1 H.264 (Annex B), 2 JPEG |
+| 1 | u8 | bit 0: key picture |
+| 2 | u16 | epoch |
+| 4 | u32 | picture number |
+| 8 | i64 | capture time, microseconds of the PC's clock |
+| 16 | … | the picture |
+
+Phone → bridge, text:
+
+```json
+{"type":"ack","seq":41}
+{"type":"refresh"}
+{"type":"ping","t":123456.7}
+{"type":"move","x":0.42,"y":0.5}
+{"type":"button","button":"left","down":true}
+{"type":"wheel","dx":0,"dy":-34}
+{"type":"text","erase":2,"text":"ciao"}
+{"type":"key","key":"ctrl+shift+left","count":1}
+```
+
+- `ack` after every picture shown: the bridge sends less when they are late. `refresh` asks for a key picture.
+- `move`: from 0 to 1 on this monitor. The phone decides where the pointer is while a finger moves it. `button`: `left`, `right`, `middle`.
+- `wheel`: 1/120 of a notch (**not** the notches of `/ws/screen`), positive up and right.
+- `text` writes text as it is, after pressing Backspace `erase` times. A new line in it never presses Enter: Enter is `{"type":"key","key":"enter"}`, sent only when the user presses it. `key`: the names of `/ws/screen`, plus `ctrl`, `alt`, `shift` and `win` alone.
+- When the connection ends the bridge releases every button and key it had pressed. The PC's display wakes up when a phone starts to watch and stays on meanwhile.
+
 ## Voice calls of app 1.0 (the new app uses `/ws/call`)
 
 - Same `/ws/chat`, with `"mode":"call-pc"` or `"mode":"call-phone"` in `user_message`.

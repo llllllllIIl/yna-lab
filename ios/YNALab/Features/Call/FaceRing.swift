@@ -12,8 +12,8 @@ struct FaceRing: View {
     /// Of the face; the ring needs 1.52 times this around the centre.
     var radius: CGFloat
     var mood: Mood
-    /// 0…1, the voice now: Claude's while speaking, the user's while listening.
-    var level: Double = 0
+    /// The voice now, 0…1, asked at every frame: Claude's while speaking, the user's while listening.
+    var level: () -> Double = { 0 }
 
     var body: some View {
         Tube(shape: Circle(), width: 3.4, light: mood == .muted ? 0 : 1)
