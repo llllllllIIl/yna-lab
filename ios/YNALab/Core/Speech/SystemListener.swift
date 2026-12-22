@@ -79,8 +79,8 @@ final class SystemListener: Listener {
             tail = text
             self.isFinal = isFinal
             onText(words)
-        } else if isFinal {
-            self.isFinal = true
+        } else if isFinal || code != nil {
+            self.isFinal = true // nothing better will come
         }
         guard code != nil || isFinal, !isSettling else { return }
         if code != nil, tail.isEmpty {

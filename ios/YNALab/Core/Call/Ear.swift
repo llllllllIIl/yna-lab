@@ -31,7 +31,7 @@ final class Ear: @unchecked Sendable {
                 // Somebody who talked over Claude needs all of it, who answers at once the last instant.
                 give(seconds: gate.isTalking ? 0.8 : 0.3)
             }
-            if new == .closed { lock.withLock { loudness = 0 } }
+            if new == .closed { lock.withLock { self.loudness = 0 } }
             mode = new
             recent = []
         }

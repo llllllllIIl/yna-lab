@@ -32,7 +32,8 @@ final class LiveCall {
     private var turn = EndOfTurn()
     private var isSettling = false
     private var hearsSince: Date?
-    private var isListening = CallMachine.Ear.closed
+    /// What the microphone is listened to for, now.
+    private var attention = CallMachine.Ear.closed
     private var clock: Task<Void, Never>?
     private var starting: Task<Void, Never>?
     private var hearing: Task<Void, Never>?
@@ -192,9 +193,8 @@ final class LiveCall {
         case .speak(let spoken): voice.speak(spoken)
         case .drop(let ids): voice.drop(ids)
         case .silence: voice.silence()
-        case .hold(let on):
-            voice.hold(on)
-            if !on { ear.wasWrong() }
+        case .hold(let on): voice.hold(on)
+        case .falseAlarm: ear.wasWrong()
         case .tick: voice.tick()
         case .perform(let id, let op, let args): act(id, op, args)
         case .warn: Haptics.warning()
@@ -292,8 +292,10 @@ final class LiveCall {
         if let fake = new as? FakeListener {
             fake.isMyTurn = { [weak self] over in
                 guard let self else { return false }
-                if over { return machine.scene.state == .speaking }
-                return machine.scene.state == .listening && voice.isSilent || machine.isAsking && machine.scene.state == .waiting && voice.isSilent
+                let state = machine.scene.state
+                if over { return state == .speaking }
+                guard voice.isSilent else { return false }
+                return state == .listening || state == .waiting
             }
             fake.onVoice = { [weak self] over in
                 if over { self?.happens(.talksOver) }
@@ -319,8 +321,8 @@ final class LiveCall {
     private func listen(_ new: CallMachine.Ear) {
         // Without echo cancelling the phone would hear Claude and answer itself.
         let possible = new == .overClaude && !sound.cancelsEcho ? .closed : new
-        guard possible != isListening else { return }
-        isListening = possible
+        guard possible != attention else { return }
+        attention = possible
         ear.listen(possible)
         hearsSince = nil
         if possible == .closed { forgetWords() }
@@ -335,7 +337,7 @@ final class LiveCall {
         turn.voice(at: Self.now)
         happens(.voice)
         // A voice but no words for a while: the recognizer is asleep.
-        guard turn.text.isEmpty, isListening == .open else { return hearsSince = nil }
+        guard turn.text.isEmpty, attention == .open else { return hearsSince = nil }
         let since = hearsSince ?? Date()
         hearsSince = since
         if Date().timeIntervalSince(since) > 6 {
@@ -346,7 +348,7 @@ final class LiveCall {
     }
 
     private func wordsBecame(_ text: String) {
-        guard isListening != .closed else { return }
+        guard attention != .closed else { return }
         hearsSince = nil
         turn.heard(text, at: Self.now)
         happens(.words(HeardText.corrected(text)))
@@ -360,7 +362,7 @@ final class LiveCall {
         Task {
             defer { isSettling = false }
             let text = await listener.settle(within: .milliseconds(350))
-            guard self.listener === listener, isListening != .closed else { return }
+            guard self.listener === listener, attention != .closed else { return }
             // Talking again in the meantime: the sentence was not over.
             guard turn.lastVoice <= asked || turn.isOver(at: Self.now) else { return }
             let said = Self.now - turn.lastVoice

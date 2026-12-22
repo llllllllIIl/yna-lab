@@ -59,6 +59,8 @@ struct CallMachine {
         case drop([String])
         case silence
         case hold(Bool)
+        /// Claude was stopped and nobody had said anything.
+        case falseAlarm
         /// A soft sound: "I heard you".
         case tick
         case perform(id: String, op: String, args: JSONValue)
@@ -751,6 +753,7 @@ struct CallMachine {
     private mutating func tick() {
         watchLink()
         if let heldSince, now - max(heldSince, lastVoice) > 1.6 {
+            effects.append(.falseAlarm)
             effects.append(.log("held for nothing", [:]))
             goOn()
         }

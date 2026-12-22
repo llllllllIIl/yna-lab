@@ -1,4 +1,5 @@
 import AVFAudio
+import Network
 import XCTest
 @testable import YNALab
 
@@ -284,5 +285,29 @@ final class VoiceSoundTests: XCTestCase {
         XCTAssertEqual(first.speed, 1.3)
         XCTAssertEqual(first.pcVoice, "F1")
         XCTAssertEqual(catalog().pcVoice, "F1", "also before the PC answers")
+    }
+}
+
+@MainActor
+final class VoiceEyeTests: XCTestCase {
+    private final class Seen {
+        var pictures: [Data?] = []
+    }
+
+    func testPicturesOfTheExtensionArrive() async throws {
+        let seen = Seen()
+        let receiver = FrameReceiver { seen.pictures.append($0) }
+        receiver.start()
+        defer { receiver.stop() }
+        try await Task.sleep(for: .milliseconds(300))
+        let connection = NWConnection(host: "127.0.0.1", port: .init(rawValue: FrameReceiver.port)!, using: .tcp)
+        connection.start(queue: .main)
+        let picture = Data(repeating: 7, count: 100_000)
+        // The length in four bytes, the picture, and the sign that nothing changed.
+        connection.send(content: Data([0x00, 0x01, 0x86, 0xA0]) + picture + Data([0, 0, 0, 0]), completion: .idempotent)
+        let end = Date().addingTimeInterval(5)
+        while seen.pictures.count < 2, Date() < end { try await Task.sleep(for: .milliseconds(20)) }
+        connection.cancel()
+        XCTAssertEqual(seen.pictures, [picture, nil])
     }
 }

@@ -156,6 +156,7 @@ final class CallMachineTests: XCTestCase {
         call.happens(.talksOver)
         call.pass(2)
         XCTAssertTrue(call.effects.contains(.hold(false)))
+        XCTAssertTrue(call.effects.contains(.falseAlarm))
         XCTAssertFalse(call.effects.contains(.silence))
         XCTAssertEqual(call.sent, [])
         XCTAssertEqual(call.machine.scene.state, .speaking)

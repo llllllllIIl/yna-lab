@@ -171,7 +171,7 @@ final class AnalyzerListener: Listener {
             queue.async { [self] in
                 let (converter, continuation) = lock.withLock { (self.converter, self.continuation) }
                 guard let converter, let continuation, let sound = converter.convert(buffer) else { return }
-                lock.withLock { frames += Int64(sound.frameLength) }
+                lock.withLock { self.frames += Int64(sound.frameLength) }
                 continuation.yield(AnalyzerInput(buffer: sound))
             }
         }

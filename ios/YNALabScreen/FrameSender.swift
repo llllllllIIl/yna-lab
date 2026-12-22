@@ -70,7 +70,7 @@ final class FrameSender: @unchecked Sendable {
             switch state {
             case .ready:
                 wasConnected = true
-                lock.withLock { (isConnected, isBusy, isNew) = (true, false, true) }
+                lock.withLock { (self.isConnected, self.isBusy, self.isNew) = (true, false, true) }
             case .failed, .waiting, .cancelled: lost()
             default: break
             }
@@ -91,7 +91,7 @@ final class FrameSender: @unchecked Sendable {
         message.append(picture)
         connection.send(content: message, completion: .contentProcessed { [weak self] error in
             guard let self else { return }
-            lock.withLock { isBusy = false }
+            lock.withLock { self.isBusy = false }
             if error != nil { lost() }
         })
     }
