@@ -292,6 +292,7 @@ final class SampleLibrary: PhotoLibrary, @unchecked Sendable {
     }
 
     /// The short clip, as many times as needed for the length that is written on it.
+    @MainActor
     private static func film(_ file: String, seconds: Double) async -> AVPlayerItem? {
         let clip = AVURLAsset(url: url(file))
         guard let length = try? await clip.load(.duration), length.seconds > 0.5 else { return nil }

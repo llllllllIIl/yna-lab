@@ -44,6 +44,7 @@ final class PhotosModel {
     @ObservationIgnored private var counting: Task<Void, Never>?
     @ObservationIgnored private var mustCount = false
     @ObservationIgnored private var isTidying = false
+    @ObservationIgnored private var knowsTheBin = false
     @ObservationIgnored private var asked: Set<String> = []
 
     convenience init(banners: Banners, sound: AudioSessionOwner) {
@@ -105,6 +106,7 @@ final class PhotosModel {
             let older = defaults.stringArray(forKey: "photoSwipeKept") ?? []
             decisions = await Task.detached { [journal] in journal.load(older: older) }.value
             isFirstTime = decisions.entries.isEmpty && decisions.freed.isEmpty
+            knowsTheBin = !decisions.freed.isEmpty || !decisions.bin.isEmpty
         }
         if following == nil {
             let changes = library.changes()
@@ -158,7 +160,10 @@ final class PhotosModel {
     func record(_ id: String, _ choice: PhotoChoice) {
         write([.choice(id, choice)])
         if choice == .love { Task { await library.setFavorite(id, true) } }
-        if choice == .bin, isFirstTime { banners.show("Va nel cestino di YNA Lab", "Non è ancora eliminata.", glyph: .trash) }
+        if choice == .bin, !knowsTheBin {
+            knowsTheBin = true
+            banners.show("Va nel cestino di YNA Lab", "Non è ancora eliminata.", glyph: .trash)
+        }
         isFirstTime = false
     }
 
