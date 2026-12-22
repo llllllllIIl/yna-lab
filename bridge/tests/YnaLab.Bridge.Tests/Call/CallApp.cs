@@ -116,12 +116,17 @@ internal sealed class CallPhone(WsClient socket, string callId) : IAsyncDisposab
     /// <summary>The next message, that must be of this type.</summary>
     public async Task<JsonElement> NextAsync(string type)
     {
-        var message = await socket.ReceiveAsync(Patience);
-        Assert.Equal(type, message.GetProperty("type").GetString());
-        var seq = message.GetProperty("seq").GetInt32();
-        Assert.True(seq > LastSeq, $"{type} has number {seq} after {LastSeq}");
-        LastSeq = seq;
-        return message;
+        while (true)
+        {
+            var message = await socket.ReceiveAsync(Patience);
+            var arrived = message.GetProperty("type").GetString();
+            var seq = message.GetProperty("seq").GetInt32();
+            Assert.True(seq > LastSeq, $"{arrived} has number {seq} after {LastSeq}");
+            LastSeq = seq;
+            if (arrived == "started" && type != arrived) continue; // it comes when Claude is ready, whatever else happens
+            Assert.Equal(type, arrived);
+            return message;
+        }
     }
 
     public async Task<string> SentenceAsync() => (await NextAsync("sentence")).GetProperty("text").GetString()!;

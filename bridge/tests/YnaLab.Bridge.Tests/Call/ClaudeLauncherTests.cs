@@ -118,6 +118,15 @@ public sealed class ClaudeLauncherTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_claude_code_that_cannot_ask_with_its_own_lines_asks_with_the_tool_of_the_bridge()
+    {
+        File.WriteAllLines(Path.Combine(_folder, "script.txt"), ["refuse stdio", "wait initialize", Ready, "wait \"user\"", Text("Eccomi."), Done]);
+        _session.Say("Ci sei?");
+        Assert.Equal("Eccomi.", (await Next<TextPiece>()).Text);
+        Assert.Equal(["arg stdio", "arg mcp__ynalab__call_approve"], Seen().Where((l, i) => i > 0 && Seen()[i - 1] == "arg --permission-prompt-tool"));
+    }
+
+    [Fact]
     public async Task An_interrupt_and_then_another_turn()
     {
         Script(

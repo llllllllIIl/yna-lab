@@ -11,6 +11,12 @@ internal sealed class ClaudeLauncher(BridgeOptions options, McpSecret secret) : 
 {
     private readonly KillOnClose _job = new();
 
+    /// <summary>
+    /// "stdio" is how Anthropic's own kit receives the permission requests, but it is not documented: a Claude Code that
+    /// refuses it is started with the tool of the bridge from then on.
+    /// </summary>
+    private volatile bool _askWithTool;
+
     public IClaudeProcess Start(ClaudeStart start)
     {
         var (exe, prefix) = ClaudeLocator.Find(options.ClaudePath) ?? throw new ClaudeMissingException();
@@ -28,7 +34,7 @@ internal sealed class ClaudeLauncher(BridgeOptions options, McpSecret secret) : 
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        foreach (var argument in prefix.Concat(ClaudeCommand.Arguments(start, options.Port))) info.ArgumentList.Add(argument);
+        foreach (var argument in prefix.Concat(ClaudeCommand.Arguments(start, options.Port, _askWithTool))) info.ArgumentList.Add(argument);
         ClaudeCommand.Prepare(info.Environment, secret, start);
 
         var process = Process.Start(info) ?? throw new InvalidOperationException("claude did not start");
@@ -38,7 +44,7 @@ internal sealed class ClaudeLauncher(BridgeOptions options, McpSecret secret) : 
             process.Kill(); // never one that could be left behind
             throw;
         }
-        return new RunningClaude(process);
+        return new RunningClaude(process, error => _askWithTool |= error.Contains("--permission-prompt-tool", StringComparison.Ordinal));
     }
 
     public void Dispose() => _job.Dispose();
@@ -51,12 +57,14 @@ internal sealed class ClaudeLauncher(BridgeOptions options, McpSecret secret) : 
         private readonly Process _process;
         private readonly Channel<string> _lines = Channel.CreateUnbounded<string>(new() { SingleReader = true, SingleWriter = true });
         private readonly Channel<string> _input = Channel.CreateUnbounded<string>(new() { SingleReader = true });
+        private readonly Action<string> _onError;
         private readonly TaskCompletionSource _allRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _errorsRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly Queue<string> _errors = new();
 
-        public RunningClaude(Process process)
+        public RunningClaude(Process process, Action<string> onError)
         {
-            _process = process;
+            (_process, _onError) = (process, onError);
             // Reading a pipe holds its thread for the whole call: not one of the pool's.
             Run("claude output", ReadOutput);
             Run("claude errors", ReadErrors);
@@ -114,7 +122,7 @@ internal sealed class ClaudeLauncher(BridgeOptions options, McpSecret secret) : 
         private async Task WatchExitAsync()
         {
             await _process.WaitForExitAsync();
-            await Task.WhenAny(_allRead.Task, Task.Delay(TimeSpan.FromSeconds(1)));
+            await Task.WhenAny(Task.WhenAll(_allRead.Task, _errorsRead.Task), Task.Delay(TimeSpan.FromSeconds(1)));
             _lines.Writer.TryComplete();
         }
 
@@ -124,6 +132,7 @@ internal sealed class ClaudeLauncher(BridgeOptions options, McpSecret secret) : 
             {
                 while (_process.StandardError.ReadLine() is { } line)
                 {
+                    _onError(line);
                     lock (_errors)
                     {
                         _errors.Enqueue(line);
@@ -132,6 +141,7 @@ internal sealed class ClaudeLauncher(BridgeOptions options, McpSecret secret) : 
                 }
             }
             catch (IOException) { }
+            _errorsRead.TrySetResult();
         }
 
         private async Task WriteInputAsync()

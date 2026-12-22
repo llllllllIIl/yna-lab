@@ -9,7 +9,7 @@ internal static class ClaudeCommand
     /// <summary>The secrets travel in the environment: other programs can read a command line.</summary>
     private const string SecretVariable = "YNALAB_MCP", KeyVariable = "YNALAB_CALL";
 
-    public static IReadOnlyList<string> Arguments(ClaudeStart start, int port) =>
+    public static IReadOnlyList<string> Arguments(ClaudeStart start, int port, bool askWithTool = false) =>
     [
         "-p",
         "--input-format", "stream-json",
@@ -21,7 +21,7 @@ internal static class ClaudeCommand
         "--effort", "low",
         "--system-prompt", CallPrompt.Text,
         "--permission-mode", "default",
-        "--permission-prompt-tool", "stdio",
+        "--permission-prompt-tool", askWithTool ? ApprovalWriter.ToolPrefix + CallApprovalTool.Name : "stdio",
         "--setting-sources", "",
         "--strict-mcp-config",
         "--mcp-config", McpConfig(port),

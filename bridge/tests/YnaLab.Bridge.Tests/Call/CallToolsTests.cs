@@ -204,6 +204,37 @@ public sealed class CallToolsTests : IAsyncDisposable
         Assert.DoesNotContain(new WindowsOpenWindows().List(), w => w.Title.Length == 0 || w.Program.Length == 0);
 
     [Fact]
+    public async Task A_permission_can_also_be_asked_with_a_tool()
+    {
+        var (phone, claude) = await _app.CallAsync();
+        await using var _ = phone;
+        await phone.SayAsync("Crea una cartella");
+        await phone.NextAsync("heard");
+        await claude.HearAsync();
+
+        async Task<JsonElement> AnswerAsync(bool? allow)
+        {
+            var asking = _app.UseAsync(claude, "call_approve", new { tool_name = "PowerShell", input = new { command = "mkdir a", description = "Creo la cartella a?" }, tool_use_id = "t1" });
+            var question = await phone.NextAsync("permission_request");
+            Assert.Equal("Creo la cartella a?", question.GetProperty("question").GetString());
+            if (allow is not null) await phone.SendAsync(new { type = "permission_response", id = question.GetProperty("id").GetString(), allow });
+            else await phone.SendAsync(new { type = "interrupt" });
+            await phone.NextAsync("permission_resolved");
+            return JsonDocument.Parse((await asking).Text).RootElement;
+        }
+        var yes = await AnswerAsync(true);
+        Assert.Equal("allow", yes.GetProperty("behavior").GetString());
+        Assert.Equal("mkdir a", yes.GetProperty("updatedInput").GetProperty("command").GetString());
+        Assert.Equal("deny", (await AnswerAsync(false)).GetProperty("behavior").GetString());
+        Assert.Equal("deny", (await AnswerAsync(null)).GetProperty("behavior").GetString());
+
+        // Nothing is being done for the user any more: there is nobody to ask.
+        await phone.NextAsync("turn_end");
+        var late = await _app.UseAsync(claude, "call_approve", new { tool_name = "PowerShell", input = new { command = "mkdir a" }, tool_use_id = "t2" });
+        Assert.Contains("deny", late.Text);
+    }
+
+    [Fact]
     public async Task Only_the_claude_of_a_call_has_these_tools()
     {
         var (phone, claude) = await _app.CallAsync();

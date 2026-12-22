@@ -6,6 +6,7 @@ using System.Text;
 //   script.txt, or script-resume.txt when started with --resume
 //     wait <text>        until a line with that text arrives; its request_id or uuid becomes $id
 //     run <exe> <args>   starts a program
+//     refuse <argument>  if it was started with that argument, says so as the real one does and ends
 //     exit <code>        ends at once, like a crash
 //     hang               stays there and does nothing more
 //     anything else      is written as it is, with $session and $id replaced
@@ -61,6 +62,10 @@ foreach (var step in File.ReadLines(resumed >= 0 ? "script-resume.txt" : "script
             using (var child = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!)
                 seen.WriteLine($"child {child.Id}");
             break;
+        case "refuse":
+            if (!args.Contains(rest)) break;
+            Console.Error.WriteLine($"Error: MCP tool {rest} (passed via --permission-prompt-tool) not found. Available MCP tools: none");
+            return 1;
         case "exit":
             return int.Parse(rest);
         case "hang":

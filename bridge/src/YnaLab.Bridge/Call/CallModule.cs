@@ -10,7 +10,7 @@ namespace YnaLab.Bridge.Call;
 public static class CallModule
 {
     /// <summary>MCP tools that Claude has only during a call.</summary>
-    public static readonly Type[] Tools = [typeof(ChatTools), typeof(PhoneTools), typeof(PcTools)];
+    public static readonly Type[] Tools = [typeof(ChatTools), typeof(PhoneTools), typeof(PcTools), typeof(CallApprovalTool)];
 
     private static readonly HashSet<string> ToolNames = [.. Tools.SelectMany(t => t.GetMethods()).Select(m => m.GetCustomAttribute<McpServerToolAttribute>()?.Name).OfType<string>()];
 

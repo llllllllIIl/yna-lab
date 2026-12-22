@@ -46,7 +46,7 @@ internal sealed class PhoneCall
         Messages = new MessageLog(hello.LastSeq);
         Memory = new CallMemory(services.Chats, services.Time);
         _context = new ContextBlock(Memory, services.Chats);
-        _approvals = new Approvals(Messages, services.Time, a => Later(a), session);
+        _approvals = new Approvals(Messages, services.Time, a => Later(a));
         _requests = new PhoneRequests(Messages, services.Time, a => Later(a));
         session.Sink = e => Later(() => On(e));
         _ = WorkAsync();
@@ -118,9 +118,25 @@ internal sealed class PhoneCall
     {
         var answer = new TaskCompletionSource<PhoneAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
         string? id = null;
-        if (!Later(() => id = _requests.Send(op, args, answer))) return PhoneAnswer.None;
+        Later(() => id = _requests.Send(op, args, answer));
         await using var stop = ct.Register(() => Later(() => _requests.Settle(id!, PhoneAnswer.None)));
-        return await answer.Task;
+        await Task.WhenAny(answer.Task, Ended); // a call that ends may not have looked at the request
+        return answer.Task.IsCompleted ? answer.Task.Result : PhoneAnswer.None;
+    }
+
+    /// <summary>For a Claude that asks with a tool: the user's yes or no to something that it wants to do.</summary>
+    public async Task<UserAnswer> AskUserAsync(string tool, JsonElement input, CancellationToken ct)
+    {
+        var answer = new TaskCompletionSource<UserAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var id = Guid.NewGuid().ToString();
+        Later(() =>
+        {
+            if (_turn is null) answer.TrySetResult(UserAnswer.None);
+            else Ask(id, tool, input, a => answer.TrySetResult(a));
+        });
+        await using var stop = ct.Register(() => Later(() => _approvals.Withdraw(id)));
+        await Task.WhenAny(answer.Task, Ended);
+        return answer.Task.IsCompleted ? answer.Task.Result : UserAnswer.None;
     }
 
     public void ShowChat(string chatId, string? image) => Later(() => Messages.Add(new { type = "show_chat", chatId, image }));
@@ -158,7 +174,20 @@ internal sealed class PhoneCall
         _context.Update(hello.Context);
         Messages.Remove("ready");
         if (!resumed && hello.Mode == "briefing") StartTurn(Try(() => BriefingOpening.Write(_services.Chats, Memory.Now)) ?? BriefingOpening.WithoutChats);
-        Messages.Add(new { type = "ready", resumed, running = _turn is not null, approvals = _approvals.Pending }, key: "ready");
+        var warmed = _session.Warmed;
+        Messages.Add(new { type = "ready", resumed, running = _turn is not null, starting = !warmed.IsCompleted, approvals = _approvals.Pending }, key: "ready");
+        if (!warmed.IsCompleted) _ = TellWhenStartedAsync(warmed);
+    }
+
+    private async Task TellWhenStartedAsync(Task warmed)
+    {
+        await warmed.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        if (!warmed.IsCompletedSuccessfully) return; // the next sentence of the user tries again and says why
+        Later(() =>
+        {
+            Messages.Remove("started");
+            Messages.Add(new { type = "started" }, key: "started");
+        });
     }
 
     private void Say(string id, string text, JsonElement context)
@@ -249,7 +278,7 @@ internal sealed class PhoneCall
                 break;
             case ApprovalWanted wanted:
                 SpeakTheRest();
-                Ask(wanted);
+                Ask(wanted.RequestId, wanted.Tool, wanted.Input, a => _session.Answer(wanted.RequestId, a.Allow, a.Input, a.Message));
                 break;
             case ApprovalGone gone:
                 _approvals.Withdraw(gone.RequestId);
@@ -272,23 +301,23 @@ internal sealed class PhoneCall
         }
     }
 
-    private void Ask(ApprovalWanted wanted)
+    private void Ask(string requestId, string tool, JsonElement input, Action<UserAnswer> answer)
     {
         ApprovalPlan plan;
-        try { plan = _services.Writer.Write(wanted.Tool, wanted.Input, Memory); }
+        try { plan = _services.Writer.Write(tool, input, Memory); }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Call {Call}: no question for {Tool}", Id, wanted.Tool);
+            _log.LogError(ex, "Call {Call}: no question for {Tool}", Id, tool);
             plan = new Refuse("Il programma sul PC non riesce a chiederlo all'utente. Non è stato fatto niente.");
         }
         switch (plan)
         {
             case Refuse refuse:
-                _session.Answer(wanted.RequestId, false, null, refuse.Message);
+                answer(new UserAnswer(false, null, refuse.Message));
                 break;
             case Ask ask:
                 var sentence = NextSentence();
-                _approvals.Add(wanted.RequestId, sentence, ask);
+                _approvals.Add(requestId, sentence, ask, answer);
                 MakeSound(sentence, ask.Question);
                 break;
         }

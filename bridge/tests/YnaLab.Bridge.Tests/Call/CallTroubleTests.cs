@@ -83,6 +83,19 @@ public class CallTroubleTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task While_claude_is_starting_the_phone_knows_it()
+    {
+        _app.Claude.AutoReady = false;
+        await using var phone = await _app.DialAsync();
+        Assert.True((await phone.NextAsync("ready")).GetProperty("starting").GetBoolean());
+        (await _app.Claude.NextAsync()).Ready();
+        await phone.NextAsync("started");
+        phone.Drop();
+        await using var again = await _app.DialAsync(callId: phone.CallId, lastSeq: phone.LastSeq);
+        Assert.False((await again.NextAsync("ready")).GetProperty("starting").GetBoolean());
+    }
+
+    [Fact]
     public async Task A_phone_that_calls_while_the_bridge_is_closing_is_told_so()
     {
         _app.App.Services.GetRequiredService<CallDesk>().BeginStop();
