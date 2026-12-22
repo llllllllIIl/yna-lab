@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.jpg binary
+*.png binary
+*.caf binary
+*.mp4 binary
