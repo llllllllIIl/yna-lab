@@ -112,10 +112,11 @@ public sealed class MediaMonitor : IMediaController, IDisposable
         lock (_lock) (shown, duration) = (_shown, _clock.Duration);
         if (shown is not { Playback.CanSeek: true }) return false;
 
-        if (position > duration) position = duration;
+        if (duration > TimeSpan.Zero && position > duration) position = duration;
         if (position < TimeSpan.Zero) position = TimeSpan.Zero;
         if (!await AskAsync(() => shown.Session.SeekAsync(position))) return false;
         lock (_lock) _clock.Seek(position, _time.GetUtcNow()); // Windows confirms a moment later
+        Tell();
         return true;
     }
 
@@ -160,11 +161,23 @@ public sealed class MediaMonitor : IMediaController, IDisposable
             {
                 // A player that closes while it is being read is normal; the next poll starts again from nothing.
                 if (_failures++ == 0) _log.LogWarning(ex, "Windows' media controls did not answer");
-                _windows.Reset();
+                Reset();
                 changed = _failures > 1 && Show(null);
             }
             if (changed) Tell();
             first.TrySetResult();
+        }
+    }
+
+    private void Reset()
+    {
+        try
+        {
+            _windows.Reset();
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Windows' media controls could not be let go"); // nothing may end the loop above
         }
     }
 
@@ -229,6 +242,7 @@ public sealed class MediaMonitor : IMediaController, IDisposable
             if (reading is null)
             {
                 _shown = null;
+                _clock.Forget();
             }
             else
             {

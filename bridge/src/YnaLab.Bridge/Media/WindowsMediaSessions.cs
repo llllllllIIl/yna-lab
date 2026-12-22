@@ -41,10 +41,12 @@ public sealed class WindowsMediaSessions : IMediaSessions, IDisposable
 
     public void Reset()
     {
-        foreach (var session in _sessions) session.Dispose();
-        _sessions = [];
-        if (_manager is not null) _manager.SessionsChanged -= OnSessionsChanged;
-        _manager = null;
+        var (manager, sessions) = (_manager, _sessions);
+        (_manager, _sessions) = (null, []);
+        foreach (var session in sessions) session.Dispose();
+        if (manager is null) return;
+        try { manager.SessionsChanged -= OnSessionsChanged; }
+        catch (Exception) { /* Windows' side is gone, and its events with it */ }
     }
 
     public void Dispose() => Reset();
@@ -125,9 +127,16 @@ internal sealed class WindowsMediaSession : IMediaSession, IDisposable
 
     public void Dispose()
     {
-        _session.MediaPropertiesChanged -= OnTrack;
-        _session.PlaybackInfoChanged -= OnPlayback;
-        _session.TimelinePropertiesChanged -= OnTimeline;
+        try
+        {
+            _session.MediaPropertiesChanged -= OnTrack;
+            _session.PlaybackInfoChanged -= OnPlayback;
+            _session.TimelinePropertiesChanged -= OnTimeline;
+        }
+        catch (Exception)
+        {
+            // The player has closed, and its events with it.
+        }
     }
 
     private void OnTrack(Session sender, MediaPropertiesChangedEventArgs args) => _changed(MediaParts.Track);

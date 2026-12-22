@@ -57,7 +57,12 @@ public sealed class FakeSessions(params FakeSession[] sessions) : IMediaSessions
         Interlocked.Increment(ref Lists);
         return Task.FromResult<IReadOnlyList<IMediaSession>>([.. Sessions]);
     }
-    public void Reset() => Interlocked.Increment(ref Resets);
+    public Exception? ResetFailure { get; set; }
+    public void Reset()
+    {
+        Interlocked.Increment(ref Resets);
+        if (ResetFailure is not null) throw ResetFailure;
+    }
 }
 
 public sealed class MediaMonitorTests : IDisposable
@@ -280,6 +285,29 @@ public sealed class MediaMonitorTests : IDisposable
     }
 
     [Fact]
+    public async Task Seek_is_told_to_who_is_listening()
+    {
+        await _monitor.GetAsync();
+        var told = 0;
+        _monitor.Changed += () => Interlocked.Increment(ref told);
+
+        await _monitor.SeekAsync(TimeSpan.FromSeconds(63));
+
+        await Eventually.TrueAsync(() => Volatile.Read(ref told) > 0);
+    }
+
+    [Fact]
+    public async Task Seek_in_something_without_a_length_does_not_go_back_to_the_start()
+    {
+        _spotify.Timeline = _spotify.Timeline with { Duration = TimeSpan.Zero };
+        await _monitor.GetAsync();
+
+        await _monitor.SeekAsync(TimeSpan.FromSeconds(63));
+
+        Assert.Equal([TimeSpan.FromSeconds(63)], _spotify.Seeks);
+    }
+
+    [Fact]
     public async Task Seek_is_refused_when_the_player_cannot()
     {
         _spotify.CanSeek = false;
@@ -302,6 +330,34 @@ public sealed class MediaMonitorTests : IDisposable
         _spotify.Failure = null;
         _time.Advance(MediaMonitor.PollInterval);
         await ShowsAsync(s => s is not null);
+    }
+
+    [Fact]
+    public async Task A_failure_while_starting_again_does_not_end_the_readings()
+    {
+        _windows.ResetFailure = _spotify.Failure = new InvalidOperationException("RPC");
+        Assert.Null(await _monitor.GetAsync().WaitAsync(TimeSpan.FromSeconds(10)));
+
+        _windows.ResetFailure = _spotify.Failure = null;
+        _time.Advance(MediaMonitor.PollInterval);
+        await ShowsAsync(s => s is not null);
+    }
+
+    [Fact]
+    public async Task The_same_song_found_again_after_a_failure_keeps_its_place()
+    {
+        _spotify.Timeline = _spotify.Timeline with { Position = TimeSpan.FromSeconds(60) };
+        await _monitor.GetAsync();
+        _spotify.Failure = new InvalidOperationException("RPC");
+        await Eventually.TrueAsync(() => { _windows.Raise(MediaParts.Playback); return _windows.Resets > 1; });
+        await ShowsAsync(s => s is null);
+        _time.Advance(TimeSpan.FromSeconds(10));
+
+        _spotify.Failure = null;
+        _windows.Raise(MediaParts.All);
+
+        await ShowsAsync(s => s is not null);
+        Assert.Equal(70_000, (await _monitor.GetAsync())!.PositionMs);
     }
 
     [Fact]

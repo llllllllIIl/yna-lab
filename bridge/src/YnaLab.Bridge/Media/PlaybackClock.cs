@@ -10,10 +10,14 @@ public sealed class PlaybackClock
     private static readonly TimeSpan Tolerance = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan Jump = TimeSpan.FromSeconds(1.5);
 
+    /// <summary>Readings come every few seconds. After a longer silence the PC was asleep, and the song with it.</summary>
+    private static readonly TimeSpan Silence = TimeSpan.FromMinutes(1);
+
     private TimelineReading? _timeline;
     private DateTimeOffset _timelineSeen;
     private TimeSpan _position;
     private DateTimeOffset _at;
+    private DateTimeOffset _updated;
     private bool _running;
 
     public TimeSpan Duration => _timeline?.Duration ?? TimeSpan.Zero;
@@ -21,7 +25,8 @@ public sealed class PlaybackClock
     /// <summary>True when the position is not where it would have arrived by itself.</summary>
     public bool Update(TimelineReading timeline, bool playing, bool newSong, DateTimeOffset now)
     {
-        var expected = _timeline is null ? (TimeSpan?)null : Position(now);
+        var expected = _timeline is null ? (TimeSpan?)null : Position(now - _updated > Silence ? _updated : now);
+        _updated = now;
         if (timeline != _timeline)
         {
             _timeline = timeline;
@@ -41,6 +46,9 @@ public sealed class PlaybackClock
     }
 
     public void Seek(TimeSpan position, DateTimeOffset now) => Set(position, now);
+
+    /// <summary>Nothing is on show any more: the next update is the first one.</summary>
+    public void Forget() => _timeline = null;
 
     public TimeSpan Position(DateTimeOffset now)
     {

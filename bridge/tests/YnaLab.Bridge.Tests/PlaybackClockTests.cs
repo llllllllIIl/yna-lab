@@ -86,6 +86,16 @@ public class PlaybackClockTests
     }
 
     [Fact]
+    public void The_song_does_not_go_on_while_the_pc_sleeps()
+    {
+        var line = Line(60, At(0));
+        _clock.Update(line, playing: true, newSong: true, At(0));
+        _clock.Update(line, playing: true, newSong: false, At(5));
+        _clock.Update(line, playing: true, newSong: false, At(8 * 3600)); // the first reading after a night
+        Expect(75, at: 8 * 3600 + 10);
+    }
+
+    [Fact]
     public void Without_a_length_the_count_is_free()
     {
         _clock.Update(new TimelineReading(TimeSpan.Zero, TimeSpan.Zero, At(0)), playing: true, newSong: true, At(0));
