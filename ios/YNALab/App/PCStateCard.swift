@@ -67,7 +67,9 @@ struct SearchingRuler: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { time in
             let phase = time.date.timeIntervalSinceReferenceDate / 1.6
-            Ruler(value: reduceMotion ? 0.5 : 0.5 - 0.5 * cos(phase * 2 * .pi / 2), ticks: 14, major: 100, minorLength: 6, majorLength: 6, spread: 9, fills: false)
+            let swing: Double = cos(phase * .pi)
+            Ruler(value: reduceMotion ? 0.5 : 0.5 - 0.5 * swing, ticks: 14, major: 100, minorLength: 5, majorLength: 5, growth: 5,
+                  spread: 9, fills: false, indexLength: 16, indexWidth: 2.2)
         }
     }
 }

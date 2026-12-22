@@ -1,0 +1,49 @@
+name: Try
+
+# One quick pass for work in progress: build, unit tests, and only the pictures and gestures chosen in ios/Demo/try.env.
+on:
+  push:
+    branches: ["try/**"]
+
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  XCODE: /Applications/Xcode_26.3.app
+  DEVICE: iPhone-17-Pro
+
+jobs:
+  try:
+    name: ${{ github.ref_name }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Choices
+        run: if [ -f ios/Demo/try.env ]; then cat ios/Demo/try.env >> "$GITHUB_ENV"; fi
+
+      - name: Build
+        run: ios/Demo/build.sh "$DEVICE" ios/out
+
+      - name: Unit tests
+        run: ios/Demo/unit.sh "$SIM" ios/out
+
+      - name: Pictures
+        if: (success() || failure()) && env.SCREENS != ''
+        run: ios/Demo/screens.sh "$SIM" ios/out/screens "$SCREENS"
+
+      - name: Gestures
+        if: (success() || failure()) && env.GESTURES != ''
+        run: ios/Demo/gestures.sh "$SIM" ios/out/gestures "$([ "$GESTURES" = all ] || echo "$GESTURES")"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: out
+          path: ios/out
+          if-no-files-found: ignore

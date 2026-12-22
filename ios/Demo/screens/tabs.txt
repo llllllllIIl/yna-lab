@@ -1,0 +1,10 @@
+# The six sections and the settings, as they open.
+claude   | 5 | | -open claude
+pc       | 4 | | -open pc
+agenda   | 3 | | -open agenda
+alarms   | 3 | | -open alarms
+music    | 4 | | -open music
+photos   | 4 | | -open photos
+settings | 4 | | -open settings
+pc-off   | 8 | | -open pc -pc off
+pairing  | 3 | | -pc none

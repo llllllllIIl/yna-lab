@@ -8,6 +8,8 @@ enum LaunchOptions {
     static let open = text("open")
     /// Something to do there, understood by the screen itself: a sentence to say, a tab of the page, a state to show.
     static let step = text("step")
+    /// How the PC is: "off" (it does not answer) or "none" (never paired). Normally it is there.
+    static let pc = text("pc")
 
     private static func flag(_ name: String) -> Bool {
         #if targetEnvironment(simulator)

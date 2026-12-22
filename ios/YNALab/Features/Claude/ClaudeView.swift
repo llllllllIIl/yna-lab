@@ -8,27 +8,18 @@ struct ClaudeView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                SectionHeader("Claude") {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader("Claude", status: connection.isOnline ? "\(connection.pcName ?? "Il PC") è acceso, puoi chiamare" : "Il PC non risponde",
+                              light: connection.isOnline ? .on : .problem) {
                     IconKey(.bell, "Notifiche") { router.open(.notices) }
                     IconKey(.settings, "Impostazioni") { router.open(.settings(.home)) }
                 }
-                Group {
-                    HStack(spacing: 9) {
-                        Lamp(isOn: connection.isOnline)
-                        Text(connection.pcName ?? "PC").type(.secondary).foregroundStyle(Theme.text2)
-                        Spacer()
-                        if let ms = connection.latencyMs { Text("\(ms) ms").type(.secondary).foregroundStyle(Theme.text3) }
-                    }
+                VStack(alignment: .leading, spacing: 14) {
                     PCStateCard()
                     Button { call.start(.pc) } label: { KeyLabel("Chiama Claude sul PC", .phone) }.buttonStyle(.key(.lit))
                     Button { call.start(.phone) } label: { KeyLabel("Chiama dal telefono", .iphone) }.buttonStyle(.key)
                     SectionTitle("Chat aperte sul PC", detail: "\(inbox.unread) da leggere", isLive: inbox.unread > 0)
-                    RowGroup(inset: 14) {
-                        ForEach(inbox.chats) { chat in
-                            Row(chat.title, detail: chat.activity ?? chat.lastClaude) { RowArrow() }
-                        }
-                    }
+                    ForEach(inbox.chats) { ChatRow(chat: $0) }
                 }
                 .padding(.horizontal, Theme.margin)
             }

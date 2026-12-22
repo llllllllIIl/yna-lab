@@ -32,28 +32,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Start the simulator
-        run: |
-          sudo xcode-select -s "$XCODE"
-          SIM=$(xcrun simctl create "YNA ${{ matrix.key }}" com.apple.CoreSimulator.SimDeviceType.${{ matrix.type }} com.apple.CoreSimulator.SimRuntime.iOS-26-2)
-          echo "SIM=$SIM" >> "$GITHUB_ENV"
-          xcrun simctl boot "$SIM"
-
       - name: Build
-        run: |
-          brew install xcodegen
-          cd ios && xcodegen generate --quiet
-          set -o pipefail
-          xcodebuild build-for-testing -project YNALab.xcodeproj -scheme YNALab -destination "id=$SIM" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | xcbeautify --renderer github-actions --quiet
+        run: ios/Demo/build.sh ${{ matrix.type }} ios/out
 
       - name: Unit tests
         if: matrix.tests
-        run: |
-          cd ios
-          set -o pipefail
-          xcodebuild test-without-building -project YNALab.xcodeproj -scheme YNALab -destination "id=$SIM" \
-            -derivedDataPath build -only-testing:YNALabTests -resultBundlePath out/tests.xcresult | xcbeautify --renderer github-actions --quiet
+        run: ios/Demo/unit.sh "$SIM" ios/out
 
       - name: Pictures of every screen
         if: success() || failure()
@@ -80,7 +64,7 @@ jobs:
       - name: Build for iPhone (unsigned)
         run: |
           sudo xcode-select -s "$XCODE"
-          brew install xcodegen
+          for _ in 1 2 3; do command -v xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen; done
           cd ios && xcodegen generate --quiet
           set -o pipefail
           xcodebuild build -project YNALab.xcodeproj -scheme YNALab -configuration Release \

@@ -5,11 +5,15 @@ import Observation
 @MainActor
 @Observable
 final class Router {
-    /// Pages over the Claude tab.
+    // Pages opened inside a section; while there is one the tab bar is hidden.
     enum ClaudePage: Hashable {
         case chat(String)
         case notices
     }
+
+    enum MusicPage: Hashable { case equalizer }
+
+    enum PhotosPage: Hashable { case bin }
 
     /// What covers the whole screen, tab bar included.
     enum Cover: Hashable {
@@ -25,6 +29,8 @@ final class Router {
     /// Tabs opened at least once stay alive, with their scroll position.
     private(set) var opened: Set<AppTab> = [.claude]
     var claude: [ClaudePage] = []
+    var music: [MusicPage] = []
+    var photos: [PhotosPage] = []
     var cover: Cover?
     var settings: SettingsPage?
     /// A step that the tab in front completes by itself, like opening its editor.
@@ -32,24 +38,29 @@ final class Router {
     /// Changes when the user touches the tab already in front: go back to the top.
     private(set) var topRequests = 0
 
-    /// A chat is read on the whole screen.
-    var showsTabBar: Bool { tab != .claude || claude.isEmpty }
+    var showsTabBar: Bool {
+        switch tab {
+        case .claude: claude.isEmpty
+        case .music: music.isEmpty
+        case .photos: photos.isEmpty
+        case .pc, .agenda, .alarms: true
+        }
+    }
 
     @ObservationIgnored var startCall: (CallKind) -> Void = { _ in }
 
     func open(_ route: Route) {
         switch route {
-        case .tab(let tab):
-            leaveCovers()
-            self.tab = tab
+        case .tab(let tab): show(tab) {}
         case .chat(let id): show(.claude) { claude = [.chat(id)] }
         case .notices: show(.claude) { claude = [.notices] }
         case .call(let kind): startCall(kind)
         case .screen(let index): show(.pc) { cover = .screen(index) }
         case .newAppointment: show(.agenda) { request = route }
         case .newAlarm: show(.alarms) { request = route }
-        case .equalizer: show(.music) { request = route }
+        case .equalizer: show(.music) { music = [.equalizer] }
         case .tidy: show(.photos) { cover = .tidy }
+        case .bin: show(.photos) { photos = [.bin] }
         case .ringing: cover = .ringing
         case .settings(let page): settings = page
         case .pairing: cover = .pairing
@@ -57,7 +68,6 @@ final class Router {
     }
 
     func returnToTop() {
-        if tab == .claude { claude = [] }
         topRequests += 1
     }
 
@@ -69,13 +79,12 @@ final class Router {
     }
 
     private func show(_ tab: AppTab, then: () -> Void) {
-        leaveCovers()
-        self.tab = tab
-        then()
-    }
-
-    private func leaveCovers() {
         cover = nil
         settings = nil
+        claude = []
+        music = []
+        photos = []
+        self.tab = tab
+        then()
     }
 }

@@ -64,8 +64,15 @@ final class Connection {
         self.defaults = defaults
         self.probe = probe ?? { address in try? await BridgeClient(address: address.address, token: nil).health() }
         if LaunchOptions.demo {
+            if LaunchOptions.pc == "none" {
+                state = .unpaired
+                return
+            }
+            let isOff = LaunchOptions.pc == "off"
             token = "demo"
-            addresses = [PCAddress(address: HostAddress(host: "127.0.0.1"), kind: .lan)]
+            pcName = "PC-Casa"
+            addresses = [PCAddress(address: HostAddress(host: "127.0.0.1", port: isOff ? 9 : 8765), kind: .lan,
+                                   lastOK: isOff ? Now.date.addingTimeInterval(-3 * 3600) : nil)]
             return
         }
         addresses = Self.savedAddresses(defaults)

@@ -30,7 +30,6 @@ struct RootView: View {
         .sheet(isPresented: Binding(get: { router.settings != nil }, set: { if !$0 { router.settings = nil } })) {
             SettingsView(start: router.settings ?? .home)
                 .presentationBackground { Backdrop() }
-                .presentationCornerRadius(26)
         }
         .onChange(of: connection.state == .unpaired, initial: true) { _, unpaired in
             if unpaired { router.cover = .pairing }

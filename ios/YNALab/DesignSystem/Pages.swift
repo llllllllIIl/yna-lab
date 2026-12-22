@@ -27,32 +27,56 @@ extension EnvironmentValues {
     @Entry var isInFront = true
 }
 
-/// Top of a section: its name and up to two keys.
+/// Top of a section: its name, one line that says how things are, and its keys.
 struct SectionHeader<Trailing: View>: View {
+    /// The little light before the status line.
+    enum Light { case none, on, problem }
+
     let title: String
+    var status: String?
+    var light = Light.none
     @ViewBuilder let trailing: Trailing
 
-    init(_ title: String, @ViewBuilder trailing: () -> Trailing) {
+    init(_ title: String, status: String? = nil, light: Light = .none, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
+        self.status = status
+        self.light = light
         self.trailing = trailing()
     }
 
     var body: some View {
-        HStack(spacing: 9) {
-            Text(title).type(.title).foregroundStyle(Theme.text)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
-            trailing
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 8) {
+                Text(title).type(.title).foregroundStyle(Theme.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                trailing
+            }
+            .frame(minHeight: 44)
+            if let status {
+                HStack(spacing: 9) {
+                    switch light {
+                    case .none: EmptyView()
+                    case .on: Lamp()
+                    case .problem: Lamp(tone: .red)
+                    }
+                    Text(status).type(.secondary).foregroundStyle(Theme.text2).lineLimit(1).minimumScaleFactor(0.85)
+                        .contentTransition(.numericText())
+                }
+                .accessibilityElement(children: .combine)
+            }
         }
-        .frame(minHeight: 46)
         .padding(.horizontal, Theme.margin)
-        .padding(.top, 6)
+        .padding(.top, 1)
+        .padding(.bottom, 14)
     }
 }
 
 extension SectionHeader where Trailing == EmptyView {
-    init(_ title: String) { self.init(title) { EmptyView() } }
+    init(_ title: String, status: String? = nil, light: Light = .none) {
+        self.init(title, status: status, light: light) { EmptyView() }
+    }
 }
 
 /// Top of a page inside a section: the way back, its title, and keys.
@@ -96,24 +120,26 @@ extension PageHeader where Trailing == EmptyView {
     }
 }
 
-/// Nothing here yet: what this place is for and the key to begin.
+/// Nothing here, or something is missing: what happened, what it means, and one key.
 struct EmptyNote: View {
     let glyph: Glyph
     let title: String
     let text: String
     var key: String?
+    /// The key is the thing to do now, not just a possibility.
+    var isMain = true
     var action: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 10) {
-            Icon(glyph, size: 34).foregroundStyle(Theme.tick)
+            Icon(glyph, size: 52).foregroundStyle(Theme.light).padding(.bottom, 8)
             Text(title).type(.subheading).foregroundStyle(Theme.text)
             Text(text).type(.secondary).foregroundStyle(Theme.text2)
             if let key {
                 Button(action: action) { KeyLabel(key) }
-                    .buttonStyle(.key)
-                    .padding(.top, 8)
-                    .frame(maxWidth: 260)
+                    .buttonStyle(.key(isMain ? .lit : .normal))
+                    .padding(.top, 14)
+                    .frame(maxWidth: 300)
             }
         }
         .multilineTextAlignment(.center)

@@ -44,6 +44,7 @@ enum Route: Hashable {
     case ringing
     case equalizer
     case tidy
+    case bin
     case settings(SettingsPage)
     case pairing
 
@@ -61,6 +62,7 @@ enum Route: Hashable {
         case ("alarms", "ringing", nil): self = .ringing
         case ("music", "equalizer", nil): self = .equalizer
         case ("photos", "tidy", nil): self = .tidy
+        case ("photos", "bin", nil): self = .bin
         case ("settings", let page, nil):
             guard let page = SettingsPage(rawValue: page ?? "home") else { return nil }
             self = .settings(page)

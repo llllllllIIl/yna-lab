@@ -14,7 +14,8 @@ final class CallCenter {
 
     @ObservationIgnored weak var app: AppModel?
 
-    func start(_ kind: CallKind) {
+    /// `chat`: the call is about this chat of the PC, Claude reads it first.
+    func start(_ kind: CallKind, chat: String? = nil) {
         guard self.kind == nil else { isExpanded = true; return }
         self.kind = kind
         isExpanded = true

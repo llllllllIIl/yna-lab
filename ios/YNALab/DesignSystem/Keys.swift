@@ -4,12 +4,14 @@ import SwiftUI
 struct KeyStyle: ButtonStyle {
     enum Kind {
         case normal
-        /// The one main action of the page.
+        /// The one main action of the page, or something switched on.
         case lit
-        /// Hang up, delete now.
+        /// The final press of something that cannot be undone; hanging up.
         case red
         /// Something dangerous, not yet decided.
         case quietRed
+        /// The chosen one among several.
+        case chosen
     }
 
     var kind: Kind = .normal
@@ -17,69 +19,79 @@ struct KeyStyle: ButtonStyle {
     var radius: CGFloat = Theme.Radius.key
     /// Colour of the words and icons on a normal key.
     var ink = Theme.text
+    /// Working on it: a light runs along the bottom and further taps are ignored.
+    var isBusy = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        let pressed = configuration.isPressed
+        let pressed = configuration.isPressed && isEnabled
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         configuration.label
-            .foregroundStyle(foreground)
+            .foregroundStyle(foreground(pressed))
             .frame(minHeight: height)
             .background { shape.fill(fill(pressed)) }
-            .overlay { shape.strokeBorder(pressed && kind == .normal ? Theme.light : edge, lineWidth: 1) }
-            .overlay(alignment: .top) {
+            .overlay { shape.strokeBorder(edge(pressed), lineWidth: 1) }
+            .overlay {
                 // The thin reflection on the upper edge.
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(isEnabled ? shine : 0), .clear], startPoint: .top, endPoint: .center), lineWidth: 1)
-                    .padding(1)
+                shape.inset(by: 1).strokeBorder(.white.opacity(isEnabled ? shine : 0), lineWidth: 1)
+                    .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .center) }
+            }
+            .overlay(alignment: .bottom) {
+                if isBusy { RunningLight(length: 90, period: 1.2).padding(.horizontal, radius) }
             }
             .shadow(color: halo.opacity(isEnabled ? 1 : 0), radius: 10)
             .contentShape(shape)
-            .scaleEffect(pressed ? 0.97 : 1)
+            .scaleEffect(pressed && !reduceMotion ? 0.97 : 1)
             .animation(Theme.Motion.press, value: pressed)
+            .allowsHitTesting(!isBusy)
     }
 
     private func fill(_ pressed: Bool) -> LinearGradient {
         let colors: [Color] = switch (isEnabled, kind) {
         case (false, _): [Color(hex: 0x071230), Color(hex: 0x071230)]
         case (_, .normal): pressed ? [Color(hex: 0x17408F), Color(hex: 0x102E6C)] : [Theme.keyTop, Theme.keyBottom]
-        case (_, .lit): pressed ? [Color(hex: 0x2FA6EC), Color(hex: 0x0F74E6)] : [Color(hex: 0x43BEFF), Color(hex: 0x1488FF)]
-        case (_, .red): pressed ? [Color(hex: 0xC4224A), Color(hex: 0xA90F35)] : [Color(hex: 0xE62C54), Color(hex: 0xC9143F)]
-        case (_, .quietRed): pressed ? [Color(hex: 0x3A0F2A), Color(hex: 0x280B20)] : [Color(hex: 0x260A1F), Color(hex: 0x180717)]
+        case (_, .chosen): pressed ? [Color(hex: 0x17408F), Color(hex: 0x102E6C)] : [Color(hex: 0x17479F), Color(hex: 0x0F3278)]
+        case (_, .lit): pressed ? [Color(hex: 0x1676D8), Color(hex: 0x0A5AC8)] : [Color(hex: 0x43BEFF), Color(hex: 0x1488FF)]
+        case (_, .red): pressed ? [Color(hex: 0xA80F33), Color(hex: 0xA80F33)] : [Color(hex: 0xDD264D), Color(hex: 0xC9143F)]
+        case (_, .quietRed): pressed ? [Color(hex: 0xDD264D), Color(hex: 0xC9143F)] : [Color(hex: 0x260A1F), Color(hex: 0x180717)]
         }
         return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
 
-    private var foreground: Color {
+    private func foreground(_ pressed: Bool) -> Color {
         guard isEnabled else { return Theme.text3 }
         return switch kind {
         case .normal: ink
-        case .lit: Theme.ink
-        case .red: .white
-        case .quietRed: Theme.redText
+        case .chosen, .red: .white
+        case .lit: pressed ? .white : Theme.ink
+        case .quietRed: pressed ? .white : Theme.redText
         }
     }
 
-    private var edge: Color {
+    private func edge(_ pressed: Bool) -> Color {
         guard isEnabled else { return Color(hex: 0x1A3365) }
         return switch kind {
-        case .normal: Theme.keyEdge
+        case .normal: pressed ? Theme.light : Theme.keyEdge
+        case .chosen: Theme.liveEdge
         case .lit: Color(hex: 0xA6E1FF)
         case .red: Color(hex: 0xFF8FA8)
-        case .quietRed: Theme.red.opacity(0.5)
+        case .quietRed: pressed ? Color(hex: 0xFF8FA8) : Theme.red.opacity(0.5)
         }
     }
 
     private var halo: Color {
         switch kind {
         case .normal, .quietRed: .clear
-        case .lit: Color(hex: 0x1278FF, opacity: 0.55)
+        case .chosen: Color(hex: 0x1278FF, opacity: 0.35)
+        case .lit: Color(hex: 0x1278FF, opacity: 0.6)
         case .red: Color(hex: 0xFF285A, opacity: 0.42)
         }
     }
 
     private var shine: Double {
         switch kind {
-        case .normal, .quietRed: 0.1
+        case .normal, .quietRed, .chosen: 0.09
         case .lit: 0.5
         case .red: 0.25
         }
@@ -88,7 +100,9 @@ struct KeyStyle: ButtonStyle {
 
 extension ButtonStyle where Self == KeyStyle {
     static var key: KeyStyle { KeyStyle() }
-    static func key(_ kind: KeyStyle.Kind, height: CGFloat = 50) -> KeyStyle { KeyStyle(kind: kind, height: height) }
+    static func key(_ kind: KeyStyle.Kind, height: CGFloat = 50, busy: Bool = false) -> KeyStyle {
+        KeyStyle(kind: kind, height: height, isBusy: busy)
+    }
 }
 
 /// Icon and words of a wide key.
@@ -103,10 +117,35 @@ struct KeyLabel: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            if let glyph { Icon(glyph, size: 21) }
+            if let glyph { Icon(glyph, size: 22) }
             Text(title).type(.strong).lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// Icon over a word, for keys side by side.
+struct StackedKeyLabel: View {
+    let title: String
+    let glyph: Glyph
+    var role: TextRole = .key
+    /// Colour of the icon; nil takes the one of the words.
+    var tint: Color? = Theme.light
+
+    init(_ title: String, _ glyph: Glyph, role: TextRole = .key, tint: Color? = Theme.light) {
+        self.title = title
+        self.glyph = glyph
+        self.role = role
+        self.tint = tint
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            if let tint { Icon(glyph, size: 23).foregroundStyle(tint) } else { Icon(glyph, size: 23) }
+            Text(title).type(role).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
     }
 }
@@ -131,7 +170,7 @@ struct IconKey: View {
         Button(action: action) {
             Icon(glyph, size: size * 0.5).frame(width: size, height: size)
         }
-        .buttonStyle(KeyStyle(kind: kind, height: size, radius: 11, ink: Theme.light))
+        .buttonStyle(KeyStyle(kind: kind, height: size, radius: Theme.Radius.icon, ink: Theme.light))
         .accessibilityLabel(name)
     }
 }

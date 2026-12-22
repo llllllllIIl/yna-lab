@@ -8,12 +8,14 @@ struct TubeText: View {
     var tone: Tone = .blue
     /// 0 is the glass switched off, 1 fully lit.
     var light: Double = 1
+    /// Between letters, in hundredths of the height.
+    var spacing: CGFloat = 20
 
     var body: some View {
-        let outline = TubeLetters.path(text, height: height)
-        let size = CGSize(width: TubeLetters.width(text, height: height), height: height)
-        let stroke = width ?? height * 0.07
-        LightCanvas(bleed: 30) { context, _ in
+        let outline = TubeLetters.path(text, height: height, spacing: spacing)
+        let size = CGSize(width: TubeLetters.width(text, height: height, spacing: spacing), height: height)
+        let stroke = width ?? height * 0.077
+        LightCanvas(bleed: 40) { context, _ in
             if light < 1 { context.glass(outline, width: stroke) }
             if light > 0 {
                 context.opacity = light
@@ -50,14 +52,12 @@ enum TubeLetters {
         "Y": (56, "M0 0L28 50L56 0M28 50L28 100"),
     ]
 
-    private static let spacing: CGFloat = 20
-
-    static func width(_ text: String, height: CGFloat) -> CGFloat {
+    static func width(_ text: String, height: CGFloat, spacing: CGFloat = 20) -> CGFloat {
         let widths = text.compactMap { letters[$0]?.width }
         return (widths.reduce(0, +) + spacing * CGFloat(max(0, widths.count - 1))) * height / 100
     }
 
-    static func path(_ text: String, height: CGFloat) -> Path {
+    static func path(_ text: String, height: CGFloat, spacing: CGFloat = 20) -> Path {
         var out = Path()
         var x: CGFloat = 0
         for letter in text.compactMap({ letters[$0] }) {

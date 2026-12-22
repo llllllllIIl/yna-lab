@@ -1,15 +1,29 @@
 import SwiftUI
 
-extension View {
-    /// The frame of a group. `live`: something in it is happening now.
-    func panel(live: Bool = false, tone: Tone = .blue, padding: CGFloat = 0) -> some View {
+private struct PanelFrame: ViewModifier {
+    let isLive: Bool
+    let tone: Tone
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)
         let edge = tone == .violet ? Theme.violet : tone == .red ? Theme.red : Theme.liveEdge
-        return self
-            .padding(padding)
-            .background { shape.fill(LinearGradient(colors: [Theme.panelTop, Theme.panelBottom], startPoint: .top, endPoint: .bottom)) }
-            .overlay { shape.strokeBorder(live ? edge : Theme.edge, lineWidth: 1) }
-            .shadow(color: live ? edge.opacity(0.22) : .clear, radius: 11)
+        let isSolid = reduceTransparency || contrast == .increased
+        content
+            .background {
+                shape.fill(LinearGradient(colors: isSolid ? [Theme.panelSolid, Theme.panelSolid] : [Theme.panelTop, Theme.panelBottom],
+                                          startPoint: .top, endPoint: .bottom))
+            }
+            .overlay { shape.strokeBorder(isLive ? edge : Theme.edge, lineWidth: 1) }
+            .shadow(color: isLive ? edge.opacity(0.22) : .clear, radius: 11)
+    }
+}
+
+extension View {
+    /// The frame of a group. `live`: something in it is happening now or wants a decision.
+    func panel(live: Bool = false, tone: Tone = .blue, padding: CGFloat = 0) -> some View {
+        self.padding(padding).modifier(PanelFrame(isLive: live, tone: tone))
     }
 }
 
@@ -53,7 +67,7 @@ struct Row<Trailing: View>: View {
         HStack(spacing: 12) {
             if let glyph { Icon(glyph).foregroundStyle(tint) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).type(.body).foregroundStyle(Theme.text)
+                Text(title).type(.strong).foregroundStyle(Theme.text)
                 if let detail { Text(detail).type(.note).foregroundStyle(Theme.text2) }
             }
             Spacer(minLength: 8)
@@ -79,7 +93,7 @@ struct RowArrow: View {
     var body: some View {
         HStack(spacing: 6) {
             if let value { Text(value).type(.secondary).foregroundStyle(Theme.text2).lineLimit(1) }
-            Icon(.next, size: 18).foregroundStyle(Theme.text3)
+            Icon(.next, size: 17).foregroundStyle(Theme.text2)
         }
     }
 }
@@ -117,15 +131,17 @@ struct AttentionMark: View {
 
     var body: some View {
         LightCanvas { context, size in
-            context.index(Path { $0.move(to: CGPoint(x: size.width / 2, y: 2)); $0.addLine(to: CGPoint(x: size.width / 2, y: size.height - 2)) },
-                          width: 3, tone: tone)
+            context.index(Path { path in
+                path.move(to: CGPoint(x: size.width / 2, y: 2))
+                path.addLine(to: CGPoint(x: size.width / 2, y: size.height - 2))
+            }, width: 2.8, tone: tone)
         }
         .frame(width: 4)
         .accessibilityHidden(true)
     }
 }
 
-/// A small lamp: lit when connected.
+/// A small lamp: connected, to read, a problem.
 struct Lamp: View {
     var tone: Tone = .blue
     var isOn = true
@@ -142,11 +158,23 @@ struct Lamp: View {
 /// A few words on a picture.
 struct Tag: View {
     let text: String
-    init(_ text: String) { self.text = text }
+    var glyph: Glyph?
+    var isLit = false
+
+    init(_ text: String, _ glyph: Glyph? = nil, isLit: Bool = false) {
+        self.text = text
+        self.glyph = glyph
+        self.isLit = isLit
+    }
 
     var body: some View {
-        Text(text).type(.note).fontWeight(.semibold).foregroundStyle(.white)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background { RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.night.opacity(0.82)) }
+        HStack(spacing: 4) {
+            if let glyph { Icon(glyph, size: 14) }
+            Text(text).type(.tag)
+        }
+        .foregroundStyle(isLit ? Theme.ink : .white)
+        .padding(.horizontal, 6)
+        .frame(minHeight: 22)
+        .background { RoundedRectangle(cornerRadius: Theme.Radius.tag, style: .continuous).fill(isLit ? Color(hex: 0x43BEFF) : Color(hex: 0x020614, opacity: 0.82)) }
     }
 }
