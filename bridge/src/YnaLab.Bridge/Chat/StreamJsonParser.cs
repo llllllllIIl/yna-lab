@@ -62,8 +62,8 @@ public static class StreamJsonParser
 public static class ToolSummary
 {
     /// <summary>
-    /// What the phone shows before a yes. For the tools listed here Of already says everything;
-    /// for any other (Write, Edit, WebFetch…) all the input fields follow the tool's name.
+    /// What the phone shows before a yes. For the tools listed here Of already gives the whole command,
+    /// text, key or click; for any other (Write, Edit, WebFetch…) all the input fields follow the tool's name.
     /// </summary>
     public static string ForApproval(string toolName, JsonElement input)
     {

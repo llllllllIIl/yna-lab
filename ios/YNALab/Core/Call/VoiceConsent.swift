@@ -1,6 +1,6 @@
 import Foundation
 
-/// Turns a spoken answer into consent. Only a short, whole yes allows; a clear no denies;
+/// Turns a spoken answer into consent. Only an answer that is all yes allows; a clear no denies;
 /// questions and anything mixed are nil (ask again).
 enum VoiceConsent {
     private static let yes: Set<String> = ["sì", "si", "ok", "okay", "vai", "certo", "procedi", "fallo", "esatto", "conferma", "confermo", "yes"]

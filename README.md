@@ -23,7 +23,7 @@ and a voice call with Claude that sees the screen and uses it for you.</p>
 | | |
 |---|---|
 | **PC** | Live PC status (CPU, RAM, GPU, latency), shut down / lock / sleep in one tap, and your **PC screen on the phone**: tap, drag, scroll, type. Use any desktop app from there, including the Claude desktop app. |
-| **Call Claude** | Talk to Claude out loud and hear the answer, with **your own photo as a talking avatar** (it stays on the phone). *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Claude looks and reads on its own; clicking, typing, commands and file changes wait for your spoken **"yes"**. |
+| **Call Claude** | Talk to Claude out loud and hear the answer, with **your own photo as a talking avatar** (it stays on the phone). *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Claude looks and reads on its own; before clicking, typing, running a command or changing a file it waits for your spoken **"yes"** ([exceptions](#how-it-works)). |
 | **Agenda** | Your day on a timeline, priorities, animated check-offs. Claude gets it as context when you call. |
 | **Call alarms** | System alarms (AlarmKit) that ring even in silent mode. **Answer** and Claude gives you a morning briefing: today's agenda, a recap of yesterday's Claude chats, or a few headlines. |
 | **Photos** | Clean up your camera roll Tinder-style: swipe left to delete, right to keep, undo, and a trash you confirm once. |
@@ -64,9 +64,9 @@ flowchart LR
 
 - **PC bridge** (`bridge/`): a windowless .NET program that starts with Windows. It only accepts the home network and Tailscale, and only phones paired with a one-time code.
 - **Claude Code** runs on the PC with your Claude subscription.
-  - **Without asking** it can read and search files, take screenshots, run Claude Code's built-in read-only commands (such as `ls`) and, in the morning briefing only, search the web. Whatever you already allowed in Claude Code's own settings on the PC doesn't ask either.
+  - **Without asking** it can read and search files, take screenshots and, in the morning briefing only, search the web. Claude Code's own rules also let through read-only commands (such as `ls`), a set of documentation websites, its own notes, and whatever you already allowed in its settings on the PC.
   - **Clicks, keys, typing, scrolling, any other command and file changes wait for your spoken yes.** The question is short ("Can I type some text?"); the phone's screen shows the request in full: the point to click, the whole text or command, the file and its new content.
-  - Only a short, whole answer counts ("yes", "yes, go ahead"). A question or an unclear answer is asked once more, then it means no; so does no answer within 2 minutes.
+  - The answer must be all yes ("yes", "yes, go ahead"). After a question or an unclear answer the app asks once more, then it means no; so does no answer within 2 minutes.
 - **iPhone app** (`ios/`): SwiftUI for iOS 26, built here by GitHub Actions and installed with AltStore (free Apple ID, automatic 7-day refresh).
 
 ## Setup
