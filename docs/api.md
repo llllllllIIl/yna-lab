@@ -29,7 +29,7 @@ Store the token in the iPhone Keychain. It does not expire. Never send it to a P
 | `GET /status` | — | `{"hostname":"…","cpu":25.5,"ram":82,"gpu":2.3,"streaming":false,"shutdownAt":null}` (`gpu` may be `null`; `shutdownAt` is ISO-8601 while a shutdown is scheduled) |
 | `POST /actions/lock` | — | `204` |
 | `POST /actions/sleep` | — | `202`: the PC goes to sleep a moment after the answer |
-| `POST /actions/shutdown` | `{"delayMinutes":5}` (0–120) | `204` · `400` out of range |
+| `POST /actions/shutdown` | `{"delayMinutes":5}` (0–120) | `204`, in place of the one already scheduled · `400` out of range or without the minutes · `500` with a sentence when Windows refuses |
 | `POST /actions/cancel-shutdown` | — | `204` |
 
 Latency is measured by the phone (round trip of `/health`).
@@ -231,6 +231,8 @@ Bridge → phone:
 | `GET /settings` | — | `{"adMute":true}` |
 | `POST /settings` | `{"adMute":false}` | `{"adMute":false}` |
 
+`hasArtwork` true with `artworkId` null: the song has just changed and its cover is on its way (at most 2 seconds). Keep the old one until the new id arrives.
+
 With `adMute` on, the bridge mutes the app playing a Spotify ad and unmutes it afterwards. Nothing is skipped or reloaded.
 
 ## Audio streaming
@@ -277,7 +279,7 @@ The PC can speak Claude's sentences in a call with its own voices. They are one 
 
 | Route | Response |
 |---|---|
-| `POST /diagnostics/phone` | the app's own log (JSON lines, at most 2 MB, `Content-Encoding: gzip` accepted) → `204` · `413`. It stays on this PC, in the bridge's log folder |
+| `POST /diagnostics/phone` | the app's own log (JSON lines, at most 2 MB, `Content-Encoding: gzip` accepted) → `204` · `413` · `400` damaged gzip. It stays on this PC, in the bridge's log folder |
 
 ## PC screen
 
