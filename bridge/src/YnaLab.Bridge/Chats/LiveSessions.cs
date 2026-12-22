@@ -34,6 +34,7 @@ internal interface IProcesses
 internal sealed class LiveSessions(BridgeOptions options, IProcesses processes, ILogger<LiveSessions> log)
 {
     private readonly ConcurrentDictionary<string, (DateTime Written, LiveSession? Session, long Started)> _files = new(StringComparer.OrdinalIgnoreCase);
+    private const long LastMoment = 253_402_300_800_000; // the year 10000, in milliseconds
     private volatile IReadOnlyList<LiveSession> _all = [];
 
     /// <summary>The Claude that has this chat open, leaving out one started by the bridge. If there are two, the one at work tells more.</summary>
@@ -82,9 +83,9 @@ internal sealed class LiveSessions(BridgeOptions options, IProcesses processes, 
     private static (LiveSession? Session, long Started) Parse(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object || Text("sessionId") is not { } id) return default;
-        if (!root.TryGetProperty("pid", out var pid) || !pid.TryGetInt32(out var number)) return default;
+        if (!root.TryGetProperty("pid", out var pid) || pid.ValueKind != JsonValueKind.Number || !pid.TryGetInt32(out var number)) return default;
         if (!long.TryParse(Text("procStart"), NumberStyles.None, CultureInfo.InvariantCulture, out var started)) return default;
-        DateTimeOffset? since = root.TryGetProperty("statusUpdatedAt", out var at) && at.ValueKind == JsonValueKind.Number && at.TryGetInt64(out var ms)
+        DateTimeOffset? since = root.TryGetProperty("statusUpdatedAt", out var at) && at.ValueKind == JsonValueKind.Number && at.TryGetInt64(out var ms) && ms is >= 0 and < LastMoment
             ? DateTimeOffset.FromUnixTimeMilliseconds(ms) : null;
         return (new LiveSession(number, id, Text("status"), since, Text("waitingFor"), Text("entrypoint"), Text("hostSessionId"), Text("messagingSocketPath")), started);
 

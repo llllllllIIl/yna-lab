@@ -45,7 +45,7 @@ internal readonly record struct PictureSize(int Width, int Height)
             if (file.StartsWith("RIFF"u8) && file[8..].StartsWith("WEBP"u8)) return OfWebP(file[12..]);
             if (file.Length > 2 && file[0] == 0xFF && file[1] == 0xD8) return OfJpeg(file);
         }
-        catch (ArgumentOutOfRangeException) { } // cut short
+        catch (Exception e) when (e is ArgumentOutOfRangeException or IndexOutOfRangeException or OverflowException) { } // cut short or damaged
         return default;
     }
 
