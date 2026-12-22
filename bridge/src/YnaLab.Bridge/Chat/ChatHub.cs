@@ -65,7 +65,7 @@ public sealed class ChatHub(
 
     public async Task RunConnectionAsync(WebSocket socket, CancellationToken aborted)
     {
-        var connection = new Connection(socket);
+        var connection = new Connection(socket, limit: TimeSpan.FromSeconds(5));
         CancellationTokenSource? runCts = null;
         Task? runTask = null;
 
@@ -222,7 +222,9 @@ public sealed class ChatHub(
     }
 
     /// <summary>Serializes sends: the run and the receive loop may both write.</summary>
-    public sealed class Connection(WebSocket socket)
+    /// <param name="socket">The phone.</param>
+    /// <param name="limit">How long the phone can take for a message before it counts as gone.</param>
+    public sealed class Connection(WebSocket socket, TimeSpan? limit = null)
     {
         private readonly SemaphoreSlim _send = new(1, 1);
 
@@ -232,7 +234,13 @@ public sealed class ChatHub(
             await _send.WaitAsync();
             try
             {
-                await socket.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None);
+                using var late = new CancellationTokenSource(limit ?? Timeout.InfiniteTimeSpan);
+                await socket.SendAsync(bytes, WebSocketMessageType.Text, true, late.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                socket.Abort(); // the phone takes nothing more: its run must not keep the others out
+                throw new WebSocketException("The phone does not read.");
             }
             finally
             {
