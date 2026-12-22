@@ -29,9 +29,11 @@ if (!builder.Environment.IsEnvironment("Testing") && !args.Contains("--console")
 }
 builder.Services.AddSingleton(startupOptions);
 builder.Services.TryAddSingleton(TimeProvider.System);
-builder.Services.AddSingleton(sp => new ConfigStore(sp.GetRequiredService<BridgeOptions>().ConfigPath));
+builder.Services.AddSingleton(sp => new ConfigStore(sp.GetRequiredService<BridgeOptions>().ConfigPath,
+    sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ConfigStore>>()));
 builder.Services.AddSingleton<TokenStore>();
 builder.Services.AddSingleton<PairingService>();
+builder.Services.TryAddSingleton<INetworkAdapters, WindowsNetworkAdapters>();
 builder.Services.TryAddSingleton<ISystemStats, WindowsSystemStats>();
 builder.Services.TryAddSingleton<ISystemActions, WindowsSystemActions>();
 builder.Services.TryAddSingleton<IPcmSource, WasapiLoopbackSource>();
@@ -63,6 +65,7 @@ builder.Services.AddCalls();
 builder.WebHost.UseUrls($"http://0.0.0.0:{startupOptions.Port}", $"http://[::]:{startupOptions.Port}");
 
 var app = builder.Build();
+await app.Services.GetRequiredService<ConfigStore>().OpenAsync();
 _ = app.Services.GetRequiredService<ISystemStats>(); // start sampling now, not at the first /status
 
 app.UseMiddleware<AuthMiddleware>();
@@ -72,7 +75,7 @@ app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSecond
 var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
               ?? typeof(Program).Assembly.GetName().Version?.ToString() ?? "0";
 
-app.MapGet("/health", () => Results.Ok(new { name = "YNA Lab", version, hostname = Environment.MachineName }));
+app.MapIdentity(version);
 app.MapPairing();
 app.MapSystem();
 app.MapHistory();
