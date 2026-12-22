@@ -66,8 +66,10 @@ async def close_programs(call, text):
         return await call.say("Ho già chiuso quello che non serviva: il resto della memoria è del rendering.")
     live.screen["taskManager"] = True
     await call.say("Tre programmi fermi occupano 4,8 GB.")
-    allowed = await call.ask("Chiudo Chrome, Steam e Discord?", "Stop-Process -Name chrome, steam, Discord")
-    live.screen["taskManager"] = False
+    try:
+        allowed = await call.ask("Chiudo Chrome, Steam e Discord?", "Stop-Process -Name chrome, steam, Discord")
+    finally:
+        live.screen["taskManager"] = False
     if allowed:
         await call.doing("command", "Chiudo i programmi")
         live.call["tidy"], live.system["ram"] = True, live.system["ram"] - 15

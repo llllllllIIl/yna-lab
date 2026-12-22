@@ -74,7 +74,10 @@ class Phone:
         self.s.sendall((f"GET {path} HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer demo\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
                         f"Sec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
         while b"\r\n\r\n" not in self.data:
-            self.data += self.s.recv(4096)
+            more = self.s.recv(4096)
+            if not more:
+                raise EOFError
+            self.data += more
         head, _, self.data = self.data.partition(b"\r\n\r\n")
         self.status = int(head.split()[1])
 
@@ -460,6 +463,36 @@ class Calls(Test):
                 self.assertEqual(seen[0]["outcome"], "allowed" if allow else "denied")
                 self.assertIn(words, spoken(seen))
             self.assertEqual(get("/status")["ram"] < 55, allow)
+
+    def test_approval_without_an_answer(self):
+        for patience, end in ((120, "interrupted"), (.3, "done")):
+            begin("normal")
+            state.live.call["patience"] = patience
+            with call() as phone:
+                say(phone, "Chiudi i programmi che non servono")
+                phone.until("permission_request")
+                if end == "interrupted":
+                    phone.send({"type": "interrupt"})
+                resolved = phone.until("permission_resolved")[-1]
+                self.assertEqual(resolved["outcome"], "cancelled" if end == "interrupted" else "expired")
+                self.assertEqual(phone.until("turn_end")[-1]["outcome"], end)
+            self.assertEqual(ask("GET", "/screens/0/snapshot.jpg")[1], picture("schermo-0-1280"))
+
+    def test_two_phones(self):
+        """Both hear of a reply; each one looks at its own monitor; the second call ends the first."""
+        with Phone("/ws/events") as one, Phone("/ws/events") as two, Phone("/ws/video?screen=0") as left, Phone("/ws/video?screen=1&codec=jpeg") as right:
+            self.assertEqual((left.next()["x"], right.next()["x"]), (0, 1920))
+            ask("POST", f"/chats/{RENDERING}/reply", {"text": "Alba", "clientId": "both"})
+            seen = [[m["type"] for m in phone.until("delivery", state="answered")] for phone in (one, two)]
+            self.assertEqual(seen[0], seen[1])
+            for phone, codec in ((left, 1), (right, 2)):
+                while not isinstance(m := phone.next(), bytes):
+                    pass
+                self.assertEqual(m[0], codec)
+            with call() as first, call() as second:
+                self.assertTrue(first.until("ended")[-1]["text"])
+                say(second, "Grazie")
+                self.assertEqual(spoken(second.until("turn_end")), ["Quando vuoi."])
 
     def test_phone_requests(self):
         with call() as phone:
