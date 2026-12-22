@@ -176,6 +176,9 @@ internal sealed class FakeClaude : IClaudeStarter
         public Task InputEnded => _inputEnded.Task;
         public Action<string>? OnLine { get; set; }
 
+        /// <summary>When set, Claude has not begun to read what it is told.</summary>
+        public Task Reading { get; set; } = Task.CompletedTask;
+
         public string ValueOf(string option) => args[args.ToList().IndexOf(option) + 1];
         public JsonElement Message(int index) => JsonDocument.Parse(Told[index]).RootElement;
 
@@ -187,8 +190,11 @@ internal sealed class FakeClaude : IClaudeStarter
         {
             Told.Add(line);
             OnLine?.Invoke(line);
-            return Task.CompletedTask;
+            return Reading;
         }
+
+        /// <summary>True when the bridge has taken every line said until now.</summary>
+        public bool IsHeard => _output.Reader.Count == 0;
 
         public void EndInput() => _inputEnded.TrySetResult();
 

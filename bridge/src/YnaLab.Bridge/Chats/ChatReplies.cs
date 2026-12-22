@@ -174,12 +174,13 @@ internal sealed class ChatReplies(
 
     /// <summary>
     /// The chat keeps its own way of asking permission, except "never ask": nobody is in front of the PC to stop Claude,
-    /// so it becomes "auto", where Claude Code itself judges every action.
+    /// so it becomes "auto", where Claude Code itself judges every action. The mode is always said, because without it
+    /// the settings of the PC decide, and they could allow more than the chat did.
     /// </summary>
-    private static string[] PermissionsOf(Transcript chat) => chat.PermissionMode switch
+    private static string[] PermissionsOf(Transcript chat) => ["--permission-mode", chat.PermissionMode switch
     {
-        "acceptEdits" or "auto" or "plan" => ["--permission-mode", chat.PermissionMode],
-        "bypassPermissions" => ["--permission-mode", "auto"],
-        _ => [],
-    };
+        "acceptEdits" or "auto" or "plan" => chat.PermissionMode,
+        "bypassPermissions" => "auto",
+        _ => "default",
+    }];
 }

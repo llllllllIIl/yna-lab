@@ -85,7 +85,7 @@ public sealed class ReplyTests : IDisposable
 
         Assert.Equal("resume", via);
         var claude = Assert.Single(_lab.Claude.Started);
-        Assert.Equal(["-p", "--resume", file.Id, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"], claude.Args);
+        Assert.Equal(["-p", "--resume", file.Id, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--permission-mode", "default"], claude.Args);
         Assert.Equal(file.Cwd, claude.Folder);
         var message = claude.Message(0);
         Assert.Equal((id, "human", "Vai con la seconda"), (message.GetProperty("uuid").GetString(), message.GetProperty("origin").GetProperty("kind").GetString(), message.GetProperty("message").GetProperty("content").GetString()));
@@ -121,8 +121,10 @@ public sealed class ReplyTests : IDisposable
     [InlineData("acceptEdits", "acceptEdits")]
     [InlineData("auto", "auto")]
     [InlineData("bypassPermissions", "auto")] // nobody is there to stop it
-    [InlineData("default", null)]
-    public async Task The_chat_keeps_its_way_of_asking_permission(string mode, string? passed)
+    [InlineData("default", "default")] // said aloud: the settings of the PC could be more generous than the chat
+    [InlineData(null, "default")]
+    [InlineData("una cosa nuova", "default")]
+    public async Task The_chat_keeps_its_way_of_asking_permission(string? mode, string passed)
     {
         var file = _lab.ChatInRealFolder();
         file.Record("user", "Ciao", r =>
@@ -132,7 +134,7 @@ public sealed class ReplyTests : IDisposable
         });
         await SendAsync(file.Id);
         var claude = _lab.Claude.Started.Single();
-        Assert.Equal(passed, claude.Args.Contains("--permission-mode") ? claude.ValueOf("--permission-mode") : null);
+        Assert.Equal(passed, claude.ValueOf("--permission-mode"));
     }
 
     [Fact]
@@ -163,6 +165,55 @@ public sealed class ReplyTests : IDisposable
             _lab.Time.Advance(TimeSpan.FromSeconds(1));
             return claude.InputEnded.IsCompleted;
         });
+    }
+
+    /// <summary>The file can get the message a moment after the answer, and Claude can say small things after its answer.</summary>
+    [Fact]
+    public async Task What_claude_adds_after_the_answer_does_not_keep_it_open_forever()
+    {
+        var file = await ClosedAsync();
+        var (id, _) = await SendAsync(file.Id);
+        var claude = _lab.Claude.Started.Single();
+        claude.Result();
+        claude.Say(new { type = "system", subtype = "qualcosa" });
+        await UntilAsync(() => claude.IsHeard);
+        await Task.Delay(50);
+        file.Human("Vai con la seconda", id: id);
+        file.Claude("Fatto.");
+        await UntilAsync(() =>
+        {
+            _lab.Time.Advance(TimeSpan.FromSeconds(1));
+            return claude.InputEnded.IsCompleted;
+        });
+    }
+
+    [Fact]
+    public async Task A_claude_that_does_not_listen_does_not_block_the_other_replies()
+    {
+        var (stuck, other) = (await ClosedAsync(), _lab.ChatInRealFolder("altro"));
+        other.Human("Ciao");
+        _lab.Claude.OnStart = c => c.Reading = _lab.Claude.Started.Count == 1 ? Task.Delay(Timeout.Infinite) : Task.CompletedTask;
+        var clientId = Guid.NewGuid().ToString();
+        var first = PostAsync(stuck.Id, clientId: clientId);
+        await UntilAsync(() => _lab.Claude.Started is [{ Told.Count: 1 }]);
+        var second = PostAsync(other.Id);
+        await UntilAsync(() =>
+        {
+            _lab.Time.Advance(TimeSpan.FromSeconds(1));
+            return first.IsCompleted && second.IsCompleted;
+        });
+        Assert.Equal([HttpStatusCode.Conflict, HttpStatusCode.Accepted], [(await first).StatusCode, (await second).StatusCode]);
+        Assert.True(_lab.Claude.Started[0].IsKilled); // what it was told halfway must not arrive later
+        Assert.Null(_lab.Get<ReplyLog>().Find(clientId));
+    }
+
+    /// <summary>.NET says so when the process was put away in that very moment.</summary>
+    [Fact]
+    public async Task A_claude_that_closes_while_it_is_told_something_is_a_refusal()
+    {
+        var file = await ClosedAsync();
+        _lab.Claude.OnStart = c => c.Reading = Task.FromException(new InvalidOperationException("StandardIn has not been redirected."));
+        Assert.Equal(HttpStatusCode.Conflict, (await PostAsync(file.Id)).StatusCode);
     }
 
     [Fact]

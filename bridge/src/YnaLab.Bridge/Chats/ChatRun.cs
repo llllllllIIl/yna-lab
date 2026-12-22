@@ -16,6 +16,9 @@ internal sealed class ChatRun(string chatId, IClaudeProcess process, Func<string
     /// <summary>A Claude told to close can still wait for work it left in the background; one that says nothing for this long is stuck.</summary>
     private static readonly TimeSpan LongestSilence = TimeSpan.FromMinutes(10);
 
+    /// <summary>A long message goes in only when Claude reads, and on a busy PC it can take 12 seconds to start.</summary>
+    private static readonly TimeSpan LongestTelling = TimeSpan.FromSeconds(30);
+
     private readonly SemaphoreSlim _input = new(1, 1);
     private readonly HashSet<string> _onTheWay = [];
     private bool _isClosing;
@@ -35,7 +38,7 @@ internal sealed class ChatRun(string chatId, IClaudeProcess process, Func<string
         try
         {
             if (_isClosing) return false;
-            await process.WriteLineAsync(JsonSerializer.Serialize(new
+            var telling = process.WriteLineAsync(JsonSerializer.Serialize(new
             {
                 type = "user",
                 message = new { role = "user", content = text },
@@ -43,10 +46,18 @@ internal sealed class ChatRun(string chatId, IClaudeProcess process, Func<string
                 uuid = messageId,
                 origin = new { kind = "human" },
             }), CancellationToken.None);
+            await telling.WaitAsync(LongestTelling, time);
             _onTheWay.Add(messageId);
             return true;
         }
-        catch (IOException)
+        catch (TimeoutException)
+        {
+            log.LogWarning("A Claude that did not listen was stopped");
+            process.Kill(); // or it could still read the message later, when the user has already sent it again
+            _isClosing = true;
+            return false;
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException)
         {
             _isClosing = true;
             return false;
@@ -72,7 +83,12 @@ internal sealed class ChatRun(string chatId, IClaudeProcess process, Func<string
                 {
                     if (await next is not { } line) return;
                     heardAt = now;
-                    answeredAt = IsResult(line) ? now : null;
+                    answeredAt = KindOf(line) switch
+                    {
+                        "result" => now,
+                        "assistant" or "user" => null, // it is at work again
+                        _ => answeredAt,
+                    };
                     next = process.ReadLineAsync(CancellationToken.None);
                 }
                 else if (_isClosing && now - heardAt >= LongestSilence)
@@ -119,17 +135,17 @@ internal sealed class ChatRun(string chatId, IClaudeProcess process, Func<string
         }
     }
 
-    private static bool IsResult(string line)
+    private static string? KindOf(string line)
     {
-        if (!line.Contains("\"result\"", StringComparison.Ordinal)) return false;
         try
         {
             using var json = JsonDocument.Parse(line);
-            return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("type", out var type) && type.ValueEquals("result");
+            return json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
+                ? type.GetString() : null;
         }
         catch (JsonException)
         {
-            return false;
+            return null;
         }
     }
 }
