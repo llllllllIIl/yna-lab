@@ -33,6 +33,7 @@ internal static partial class ChatApproval
         };
         var exact = Json.Copy(input);
         exact["chat"] = chat.Id;
+        exact["via"] = way; // the one that the question says
         return new Ask(question, ApprovalWriter.Shorten($"A: {title}\n\n{text}"), Risk.Normal, exact);
     }
 

@@ -1,8 +1,10 @@
+using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Call;
+using YnaLab.Bridge.Chat;
 using YnaLab.Bridge.Chats;
 using YnaLab.Bridge.Events;
 using YnaLab.Bridge.Voice;
@@ -49,6 +51,22 @@ internal sealed class CallApp : IAsyncDisposable
         return (phone, await Claude.NextAsync());
     }
 
+    /// <summary>What the bridge answers to a request of Claude's MCP client. Key: the one of the call, if any.</summary>
+    public async Task<JsonElement> McpAsync(string? key, string method, object? parameters = null)
+    {
+        using var client = App.CreateClient();
+        client.DefaultRequestHeaders.Add(McpSecret.Header, App.Services.GetRequiredService<McpSecret>().Value);
+        client.DefaultRequestHeaders.Add("Accept", "application/json, text/event-stream");
+        if (key is not null) client.DefaultRequestHeaders.Add(CurrentCall.Header, key);
+        var response = await client.PostAsJsonAsync("/mcp", new { jsonrpc = "2.0", id = 1, method, @params = parameters ?? new { } });
+        response.EnsureSuccessStatusCode();
+        var data = (await response.Content.ReadAsStringAsync()).Split('\n').Last(l => l.StartsWith("data: ", StringComparison.Ordinal))["data: ".Length..];
+        return JsonDocument.Parse(data).RootElement.GetProperty("result").Clone();
+    }
+
+    public async Task<ToolReply> UseAsync(ScriptedProcess claude, string tool, object? arguments = null) =>
+        new(await McpAsync(claude.Start.Key, "tools/call", new { name = tool, arguments = arguments ?? new { } }));
+
     /// <summary>For what the bridge does by itself, without a message to wait for.</summary>
     public static async Task WaitUntilAsync(Func<bool> condition)
     {
@@ -57,6 +75,14 @@ internal sealed class CallApp : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await App.DisposeAsync();
+}
+
+/// <summary>What Claude gets from a tool.</summary>
+internal sealed record ToolReply(JsonElement Result)
+{
+    public bool Failed => Result.TryGetProperty("isError", out var e) && e.GetBoolean();
+    public string Text => string.Join('\n', Result.GetProperty("content").EnumerateArray().Where(c => c.GetProperty("type").GetString() == "text").Select(c => c.GetProperty("text").GetString()));
+    public int Images => Result.GetProperty("content").EnumerateArray().Count(c => c.GetProperty("type").GetString() == "image");
 }
 
 internal sealed class CallPhone(WsClient socket, string callId) : IAsyncDisposable

@@ -51,7 +51,7 @@ builder.Services.TryAddSingleton<IVolumeController, WindowsVolumeController>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<AdMuteWatcher>();
 builder.Services.AddSingleton(McpSecret.Create());
 builder.Services.AddSingleton<PermissionBroker>();
-builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTool), typeof(ComputerTools), .. CallModule.Tools]);
+builder.Services.AddMcpServer().WithHttpTransport(o => o.ConfigureSessionOptions = CallModule.ChooseTools).WithTools([typeof(ApprovalTool), typeof(ComputerTools), .. CallModule.Tools]);
 builder.Services.AddSingleton<ScreenshotScales>();
 builder.Services.AddSingleton<PhoneFrameStore>();
 builder.Services.AddSingleton<ChatHub>();

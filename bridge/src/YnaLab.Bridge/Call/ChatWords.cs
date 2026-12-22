@@ -12,6 +12,17 @@ internal static class ChatWords
         _ => "Nota da un'altra chat",
     };
 
+    public static string Ago(TimeSpan time) => time.TotalMinutes switch
+    {
+        < 1 => "adesso",
+        < 2 => "un minuto fa",
+        < 60 => $"{(int)time.TotalMinutes} minuti fa",
+        < 120 => "un'ora fa",
+        < 24 * 60 => $"{(int)time.TotalHours} ore fa",
+        < 48 * 60 => "un giorno fa",
+        _ => $"{(int)time.TotalDays} giorni fa",
+    };
+
     public static string State(ChatInfo chat) => chat.State switch
     {
         ChatState.Working => string.IsNullOrWhiteSpace(chat.Activity) ? "sta lavorando" : $"sta lavorando: {chat.Activity}",
