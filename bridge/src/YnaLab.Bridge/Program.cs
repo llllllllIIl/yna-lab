@@ -55,7 +55,7 @@ builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTo
 builder.Services.AddSingleton<ScreenshotScales>();
 builder.Services.AddSingleton<PhoneFrameStore>();
 builder.Services.AddSingleton<ChatHub>();
-builder.Services.AddSingleton(sp => new SessionRepository(sp.GetRequiredService<BridgeOptions>().ClaudeProjectsDir));
+builder.Services.AddSingleton<SessionRepository>();
 builder.Services.AddEvents();
 builder.Services.AddChats();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.FollowChanges();

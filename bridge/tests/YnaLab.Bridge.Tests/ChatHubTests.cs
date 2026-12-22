@@ -137,7 +137,7 @@ public class ChatHubTests
         var dir = Path.Combine(app.Options.ClaudeProjectsDir, "C--progetto");
         Directory.CreateDirectory(dir);
         await File.WriteAllTextAsync(Path.Combine(dir, id + ".jsonl"),
-            JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = "ciao" }, timestamp = "2026-12-19T10:00:00Z" }));
+            JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = "ciao" }, timestamp = "2026-12-19T10:00:00Z" }) + "\n");
         await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
 
         await ws.SendAsync(new { type = "user_message", text = "continua", sessionId = id });

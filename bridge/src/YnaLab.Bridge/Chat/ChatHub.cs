@@ -15,12 +15,13 @@ public sealed class ChatGate
 /// WebSocket /ws/chat. Phone → bridge: user_message, stop, permission_response.
 /// Bridge → phone: started, assistant_text, tool_use, done, error, busy, permission_request.
 /// </summary>
-public sealed class ChatHub(
+internal sealed class ChatHub(
     IClaudeRunner runner,
     ChatGate gate,
     SessionRepository sessions,
     PermissionBroker broker,
     BridgeOptions options,
+    TimeProvider time,
     ILogger<ChatHub> log)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -116,15 +117,17 @@ public sealed class ChatHub(
                 : null;
 
             var workingDir = options.WorkspaceDir;
-            if (sessionId is not null && sessions.CwdOf(sessionId) is { } cwd && Directory.Exists(cwd)) workingDir = cwd;
+            if (sessionId is not null && await sessions.CwdOfAsync(sessionId, ct) is { } cwd && Directory.Exists(cwd)) workingDir = cwd;
 
             var mode = CallModes.Parse(StreamJsonParser.Str(request, "mode"));
             var screen = request.TryGetProperty("screen", out var sc) && sc.ValueKind == JsonValueKind.Number ? sc.GetInt32() : 0;
             var prompt = PromptBuilder.Build(text, agenda);
             if (mode == CallMode.Briefing)
             {
-                var recent = sessions.List(200).Select(s => sessions.Get(s.Id)).OfType<SessionDetail>();
-                prompt = BriefingContext.Build(recent, DateTimeOffset.Now) + "\n\n" + prompt;
+                var now = time.GetLocalNow();
+                var today = new DateTimeOffset(now.Date, now.Offset);
+                var yesterday = await sessions.BetweenAsync(today.AddDays(-1), today, BriefingContext.LinesPerChat, ct);
+                prompt = BriefingContext.Build(yesterday) + "\n\n" + prompt;
             }
             var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen));
             using var attached = broker.Attach(req => connection.SendAsync(
