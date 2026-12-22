@@ -231,6 +231,8 @@ Bridge → phone:
 | `GET /settings` | — | `{"adMute":true}` |
 | `POST /settings` | `{"adMute":false}` | `{"adMute":false}` |
 
+`hasArtwork` true with `artworkId` null: the song has just changed and its cover is on its way (at most 2 seconds). Keep the old one until the new id arrives.
+
 With `adMute` on, the bridge mutes the app playing a Spotify ad and unmutes it afterwards. Nothing is skipped or reloaded.
 
 ## Audio streaming
