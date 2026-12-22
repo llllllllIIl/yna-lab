@@ -17,6 +17,7 @@ final class AppModel {
     let sound: AudioSessionOwner
     let avatar: AvatarStore
     let dictation: Dictation
+    let voices: VoiceCatalog
     let inbox: ClaudeInbox
     let pc: PCModel
     let music: MusicModel
@@ -38,6 +39,7 @@ final class AppModel {
         sound = AudioSessionOwner()
         avatar = AvatarStore()
         dictation = Dictation(sound: sound)
+        voices = VoiceCatalog(connection: connection, events: events, sound: sound, banners: banners)
         inbox = ClaudeInbox(connection: connection, events: events, router: router, banners: banners, notifications: notifications)
         pc = PCModel(connection: connection, events: events, banners: banners)
         music = MusicModel(connection: connection, events: events, sound: sound, banners: banners)
