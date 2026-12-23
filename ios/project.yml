@@ -46,6 +46,7 @@ targets:
         NSAlarmKitUsageDescription: Le sveglie di YNA Lab suonano come una chiamata in arrivo.
         NSCalendarsFullAccessUsageDescription: YNA Lab mostra nell'agenda anche gli impegni del calendario dell'iPhone, senza modificarli.
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        NSPhotoLibraryAddUsageDescription: YNA Lab salva nelle Foto le immagini delle chat che scegli di tenere.
         NSPhotoLibraryUsageDescription: YNA Lab ti mostra foto e video per riordinarli e usa la foto che scegli come volto di Claude.
     settings:
       base:
