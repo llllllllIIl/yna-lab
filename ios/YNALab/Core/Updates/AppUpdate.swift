@@ -20,7 +20,7 @@ final class Updates {
 
     nonisolated static let source = URL(string: "https://raw.githubusercontent.com/llllllllIIl/yna-lab/altstore/apps.json")!
     private static let pace: TimeInterval = 6 * 3600
-    private static let key = "updateChecked"
+    private static let key = "updateChecked", found = "updateSource"
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let build: Int
@@ -35,6 +35,8 @@ final class Updates {
             return data
         }
         signedUntil = LaunchOptions.demo ? Now.date.addingTimeInterval(5.2 * 86_400) : Signature.end()
+        // Between one look and the next the app may have been closed.
+        available = defaults.data(forKey: Self.found).flatMap { Self.newer(in: $0, than: build) }
         if LaunchOptions.step == "update" { available = Update(version: "2.0.58", notes: "Le foto si aprono più in fretta e la chiamata riprende da sola quando cambia la rete.") }
     }
 
@@ -48,7 +50,9 @@ final class Updates {
         guard check != .running else { return }
         check = .running
         do {
-            available = Self.newer(in: try await load(Self.source), than: build)
+            let source = try await load(Self.source)
+            available = Self.newer(in: source, than: build)
+            defaults.set(source, forKey: Self.found)
             defaults.set(Date(), forKey: Self.key)
             check = .done
         } catch {

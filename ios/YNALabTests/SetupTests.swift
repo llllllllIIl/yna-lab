@@ -101,9 +101,9 @@ final class UpdateTests: XCTestCase {
         XCTAssertEqual(updates.available?.version, "2.0.58")
         let again = Updates(defaults: defaults, build: 57) { _ in source }
         await again.lookNowAndThen()
-        XCTAssertNil(again.available)
-        await again.look()
-        XCTAssertNotNil(again.available)
+        XCTAssertEqual(again.check, .never)
+        XCTAssertEqual(again.available?.version, "2.0.58", "found before the app was closed")
+        XCTAssertNil(Updates(defaults: defaults, build: 58) { _ in source }.available, "installed meanwhile")
     }
 
     func testAFailureIsSilent() async {
