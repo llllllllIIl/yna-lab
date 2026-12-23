@@ -11,6 +11,8 @@ protocol AlarmRinger: AnyObject {
     func askPermission() async -> Bool
     /// Every alarm the system has for this app; true: it is ringing now.
     func alarms() throws -> [UUID: Bool]
+    /// When the system will ring it; nil if it does not say.
+    func time(of id: UUID) -> AlarmRing.When?
     func schedule(_ ring: AlarmRing) async throws
     func cancel(_ id: UUID)
     func stop(_ id: UUID)
@@ -64,6 +66,17 @@ final class SystemRinger: AlarmRinger {
 
     func alarms() throws -> [UUID: Bool] {
         Dictionary(try manager.alarms.map { ($0.id, $0.state == .alerting) }) { first, _ in first }
+    }
+
+    func time(of id: UUID) -> AlarmRing.When? {
+        switch (try? manager.alarms)?.first(where: { $0.id == id })?.schedule {
+        case .fixed(let date): return .date(date)
+        case .relative(let clock):
+            var weekdays: [Int] = []
+            if case .weekly(let days) = clock.repeats { weekdays = (1...7).filter { number in Self.weekday(number).map { days.contains($0) } ?? false } }
+            return .clock(hour: clock.time.hour, minute: clock.time.minute, weekdays: weekdays)
+        default: return nil
+        }
     }
 
     func schedule(_ ring: AlarmRing) async throws {

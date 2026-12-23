@@ -69,7 +69,7 @@ struct RootView: View {
             .accessibilityHidden(isCovered)
         }
         .animation(Theme.Motion.panel, value: router.showsTabBar)
-        // A navigation stack does not hide its content from VoiceOver when it is told to: out of sight it does.
+        // What cannot be seen is not drawn either.
         .task(id: isCovered) {
             if isCovered { try? await Task.sleep(for: .milliseconds(600)) }
             if !Task.isCancelled { isBuried = isCovered }

@@ -17,7 +17,7 @@ final class AgendaStore {
     var dayToOpen: Date?
     let phoneCalendar = PhoneCalendar()
 
-    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private var context: ModelContext
     @ObservationIgnored private let notifications: PhoneNotifications
     @ObservationIgnored private let banners: Banners
     @ObservationIgnored private let router: Router
@@ -48,6 +48,12 @@ final class AgendaStore {
                 for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) { self?.planReminders() }
             })
         }
+    }
+
+    /// The saved ones could be opened only now.
+    func use(_ store: ModelContainer) {
+        context = store.mainContext
+        load()
     }
 
     func becameActive() {

@@ -1,4 +1,3 @@
-import SwiftData
 import SwiftUI
 
 @main
@@ -38,7 +37,6 @@ struct YNALabApp: App {
                     }
                 }
         }
-        .modelContainer(app.store)
         .backgroundTask(.appRefresh("com.ynalab.app.refresh")) { await AppModel.shared.inbox.refreshInBackground() }
     }
 }

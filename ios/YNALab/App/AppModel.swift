@@ -8,7 +8,7 @@ import SwiftData
 final class AppModel {
     static let shared = AppModel()
 
-    let store: ModelContainer
+    private var store: Storage.Opened
     let router: Router
     let banners: Banners
     let notifications: PhoneNotifications
@@ -48,8 +48,8 @@ final class AppModel {
         pc = PCModel(connection: connection, events: events, banners: banners)
         music = MusicModel(connection: connection, events: events, sound: sound, banners: banners)
         photos = PhotosModel(banners: banners, sound: sound)
-        agenda = AgendaStore(store: store, router: router, banners: banners, notifications: notifications)
-        alarms = AlarmService(store: store, router: router, banners: banners, ringer: Self.ringer())
+        agenda = AgendaStore(store: store.container, router: router, banners: banners, notifications: notifications)
+        alarms = AlarmService(store: store.container, router: router, banners: banners, ringer: Self.ringer(), isWaiting: store.isWaiting)
         call = CallCenter()
         updates = Updates()
         call.app = self
@@ -71,15 +71,17 @@ final class AppModel {
 
     func start() {
         #if targetEnvironment(simulator)
-        if LaunchOptions.demo { DemoData.fill(store) }
+        if LaunchOptions.demo { DemoData.fill(store.container) }
         #endif
         connection.start()
+        if store.isNew { sayStoreIsNew() }
         agenda.start()
         alarms.start()
         if let route = LaunchOptions.open.flatMap(Route.init(path:)) { router.open(route) }
     }
 
     func becameActive() {
+        openStoreAgain()
         connection.becameActive()
         events.run(true)
         agenda.becameActive()
@@ -87,6 +89,25 @@ final class AppModel {
         photos.becameActive()
         music.becameActive()
         Task { await updates.lookNowAndThen() }
+    }
+
+    /// It can fail at first: the app was opened by an alarm before the phone was unlocked, or there is no room left.
+    private func openStoreAgain() {
+        guard store.isWaiting else { return }
+        store = Storage.open()
+        guard !store.isWaiting else {
+            banners.problem("Agenda e sveglie non si aprono", "Libera un po' di spazio sull'iPhone e riapri l'app.")
+            return
+        }
+        // Also for an alarm that was made in the meantime.
+        store.isNew ? sayStoreIsNew() : alarms.haveBeenLost()
+        agenda.use(store.container)
+        alarms.use(store.container)
+    }
+
+    private func sayStoreIsNew() {
+        alarms.haveBeenLost()
+        banners.problem("L'agenda è ripartita da zero", "Il suo archivio era rovinato. Le sveglie sono rimaste.")
     }
 
     func wentToBackground() {

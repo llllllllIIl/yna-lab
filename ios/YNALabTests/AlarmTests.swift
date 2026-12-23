@@ -20,8 +20,18 @@ final class AlarmPlanTests: XCTestCase {
         AlarmSpec(hour: 7, minute: 30, weekdays: weekdays, enabled: enabled, scheduledFor: due, systemID: UUID())
     }
 
-    private func fixes(_ alarms: [AlarmSpec], system: Set<UUID>, alerting: Set<UUID> = [], others: Set<UUID> = [], all: Bool = false) -> [AlarmPlan.Fix] {
-        AlarmPlan.fixes(alarms, system: system, alerting: alerting, others: others, now: Rome.at(22, 8), all: all)
+    private func fixes(_ alarms: [AlarmSpec], system: Set<UUID>, alerting: Set<UUID> = [], others: Set<UUID> = [], all: Bool = false,
+                       strays: AlarmPlan.Strays = .cancel) -> [AlarmPlan.Fix] {
+        AlarmPlan.fixes(alarms, system: system, alerting: alerting, others: others, now: Rome.at(22, 8), all: all, strays: strays)
+    }
+
+    func testTheOnesThatNobodyKnows() {
+        let known = alarm(due: Rome.at(23, 7, 30)), stray = UUID()
+        let system: Set<UUID> = [known.nameInSystem, stray]
+        XCTAssertEqual(fixes([known], system: system), [.cancel(stray)])
+        XCTAssertEqual(fixes([known], system: system, strays: .leave), [])
+        XCTAssertEqual(fixes([known], system: system, strays: .adopt), [.adopt(stray)])
+        XCTAssertEqual(fixes([], system: [stray], alerting: [stray], strays: .adopt), [])
     }
 
     func testNothingToPutRight() {
@@ -109,6 +119,27 @@ final class AlarmServiceTests: XCTestCase {
         let service = AlarmService(store: container, router: router, banners: banners, ringer: ringer, defaults: defaults)
         service.start()
         return service
+    }
+
+    /// The saved alarms cannot be read yet: the ones that iOS has must go on ringing, and be there again later.
+    func testAlarmsOutliveAStoreThatDoesNotOpen() async throws {
+        let clock = AlarmRing.When.clock(hour: 7, minute: 30, weekdays: [2, 3]), id = UUID()
+        try await ringer.schedule(AlarmRing(id: id, alarm: nil, when: clock, title: "Sveglia", sound: "suoneria-soft.caf", isCall: false, snoozeMinutes: 9))
+        let service = AlarmService(store: container, router: Router(), banners: Banners(), ringer: ringer, defaults: defaults, isWaiting: true)
+        service.start()
+        await service.check()
+        XCTAssertEqual(Array(ringer.rings.keys), [id])
+        XCTAssertTrue(service.alarms.isEmpty)
+
+        service.haveBeenLost()
+        service.use(container)
+        await service.check()
+        XCTAssertEqual(Array(ringer.rings.keys), [id])
+        XCTAssertEqual(service.alarms.map(\.nameInSystem), [id])
+        XCTAssertEqual(service.alarms.map(\.weekdays), [[2, 3]])
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<AlarmEntry>()), 1)
+        try await service.delete(service.alarms[0].id)
+        XCTAssertTrue(ringer.rings.isEmpty)
     }
 
     private func eventually(_ what: String, _ check: () -> Bool) async {

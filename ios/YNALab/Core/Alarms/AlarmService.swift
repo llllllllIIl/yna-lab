@@ -30,7 +30,9 @@ final class AlarmService {
     private(set) var isCall: Bool
     private(set) var sound: String
 
-    @ObservationIgnored private let context: ModelContext
+    @ObservationIgnored private var context: ModelContext
+    /// Everything saved is here: only then an alarm that nobody knows is really nobody's.
+    @ObservationIgnored private var isWhole: Bool
     @ObservationIgnored private let router: Router
     @ObservationIgnored private let banners: Banners
     @ObservationIgnored private let ringer: AlarmRinger
@@ -41,11 +43,12 @@ final class AlarmService {
     @ObservationIgnored private var isActive = false
 
     private enum Key {
-        static let call = "morningWithClaude", sound = "alarmSound", snooze = "alarmSnoozeMinutes", extras = "alarmSnoozes", version = "alarmsScheduledBy"
+        static let call = "morningWithClaude", sound = "alarmSound", snooze = "alarmSnoozeMinutes", extras = "alarmSnoozes", version = "alarmsScheduledBy", lost = "alarmsLost"
     }
 
-    init(store: ModelContainer, router: Router, banners: Banners, ringer: AlarmRinger, defaults: UserDefaults = .standard) {
+    init(store: ModelContainer, router: Router, banners: Banners, ringer: AlarmRinger, defaults: UserDefaults = .standard, isWaiting: Bool = false) {
         context = store.mainContext
+        isWhole = !isWaiting
         self.router = router
         self.banners = banners
         self.ringer = ringer
@@ -54,6 +57,16 @@ final class AlarmService {
         sound = defaults.string(forKey: Key.sound) ?? AlarmSounds.all[0].file
         extras = defaults.data(forKey: Key.extras).flatMap { try? JSONDecoder().decode([UUID: Extra].self, from: $0) } ?? [:]
     }
+
+    /// The saved ones could be opened only now.
+    func use(_ store: ModelContainer) {
+        context = store.mainContext
+        isWhole = true
+        load()
+    }
+
+    /// The saved ones are gone, but iOS still has them: at the next check they come back from there.
+    func haveBeenLost() { defaults.set(true, forKey: Key.lost) }
 
     func start() {
         load()
@@ -75,6 +88,7 @@ final class AlarmService {
             let all = try context.fetch(FetchDescriptor<AlarmEntry>())
             items = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
         } catch {
+            isWhole = false
             PhoneLog.error(.life, "alarms not readable", ["error": String(describing: error).prefix(200).description])
         }
         refresh()
@@ -250,7 +264,8 @@ final class AlarmService {
 
         for (id, extra) in extras where !alerting.contains(id) && extra.date <= now && system[id] == nil { drop(id) }
         let version = Self.version
-        let fixes = AlarmPlan.fixes(alarms, system: Set(system.keys), alerting: alerting, others: Set(extras.keys), now: now, all: defaults.string(forKey: Key.version) != version)
+        let fixes = AlarmPlan.fixes(alarms, system: Set(system.keys), alerting: alerting, others: Set(extras.keys), now: now, all: defaults.string(forKey: Key.version) != version,
+                                     strays: !isWhole ? .leave : defaults.bool(forKey: Key.lost) ? .adopt : .cancel)
         var repaired = 0, isComplete = true
         for fix in fixes {
             switch fix {
@@ -270,8 +285,14 @@ final class AlarmService {
                     if system[alarm.nameInSystem] == nil { repaired += 1 }
                 } catch { isComplete = false }
             case .cancel(let id): ringer.cancel(id)
+            case .adopt(let id):
+                guard case .clock(let hour, let minute, let weekdays) = ringer.time(of: id) else { continue }
+                var alarm = AlarmSpec(hour: hour, minute: minute, weekdays: weekdays, sound: sound, snoozeMinutes: snoozeMinutes, systemID: id)
+                alarm.scheduledFor = AlarmPlan.next(alarm, after: now)
+                try keep(alarm)
             }
         }
+        if isWhole { defaults.removeObject(forKey: Key.lost) }
         if isComplete { defaults.set(version, forKey: Key.version) } else {
             banners.problem("Una sveglia non è pronta", "L'iPhone non l'ha accettata. Aprila e salvala di nuovo.")
         }

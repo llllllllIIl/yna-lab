@@ -6,7 +6,7 @@ struct PhotosView: View {
 
     var body: some View {
         @Bindable var router = router
-        NavigationStack(path: $router.photos) {
+        SectionStack(path: $router.photos) {
             PhotosHome()
                 .navigationDestination(for: Router.PhotosPage.self) { page in
                     switch page {
@@ -44,8 +44,6 @@ private struct PhotosHome: View {
             }
         }
         .page()
-        // The frame hides what is covered, but not through a navigation stack.
-        .accessibilityHidden(!isInFront)
         .task(id: isInFront) { if isInFront { photos.open() } }
         .onChange(of: router.cover) { _, cover in if cover == nil { photos.refreshOverview() } }
     }

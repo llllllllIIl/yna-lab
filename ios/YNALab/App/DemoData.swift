@@ -65,6 +65,8 @@ final class PretendRinger: AlarmRinger {
 
     func alarms() throws -> [UUID: Bool] { Dictionary(uniqueKeysWithValues: rings.keys.map { ($0, alerting.contains($0)) }) }
 
+    func time(of id: UUID) -> AlarmRing.When? { rings[id]?.when }
+
     func schedule(_ ring: AlarmRing) async throws {
         guard accepts else { throw AlarmProblem.tooMany }
         rings[ring.id] = ring

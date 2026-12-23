@@ -25,10 +25,15 @@ enum AlarmPlan {
         case moveOn(UUID)
         /// In the system, but nobody's.
         case cancel(UUID)
+        /// In the system, and lost here.
+        case adopt(UUID)
     }
 
+    /// What to do with the ones that the system has and nobody knows here.
+    enum Strays { case cancel, adopt, leave }
+
     /// - system: what iOS will ring; alerting: what is ringing now; others: snoozes and tests.
-    static func fixes(_ alarms: [AlarmSpec], system: Set<UUID>, alerting: Set<UUID>, others: Set<UUID>, now: Date, all: Bool) -> [Fix] {
+    static func fixes(_ alarms: [AlarmSpec], system: Set<UUID>, alerting: Set<UUID>, others: Set<UUID>, now: Date, all: Bool, strays: Strays = .cancel) -> [Fix] {
         var fixes: [Fix] = []
         for alarm in alarms where alarm.enabled && !alerting.contains(alarm.nameInSystem) {
             let isThere = system.contains(alarm.nameInSystem)
@@ -38,7 +43,12 @@ enum AlarmPlan {
             else if hasRung ?? true { fixes.append(.moveOn(alarm.id)) }
         }
         let known = Set(alarms.filter(\.enabled).map(\.nameInSystem)).union(others).union(alerting)
-        return fixes + system.subtracting(known).sorted { $0.uuidString < $1.uuidString }.map(Fix.cancel)
+        let unknown = system.subtracting(known).sorted { $0.uuidString < $1.uuidString }
+        return switch strays {
+        case .cancel: fixes + unknown.map(Fix.cancel)
+        case .adopt: fixes + unknown.map(Fix.adopt)
+        case .leave: fixes
+        }
     }
 
     /// The alarm that rang in the last ten minutes: if "Rispondi" did not work, the app still offers the morning.

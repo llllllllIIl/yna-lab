@@ -74,4 +74,30 @@ final class StorageTests: XCTestCase {
         XCTAssertEqual(alarms.first?.weekdays, [2, 3])
         XCTAssertEqual(alarms.first?.sound, "suoneria-soft.caf")
     }
+
+    func testAFileThatDoesNotOpenIsSetAsideOnlyWhenItIsDamaged() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appending(path: "default.store"), damaged = Data(repeating: 7, count: 8192)
+        try damaged.write(to: url)
+        let configuration = ModelConfiguration(schema: Storage.schema, url: url)
+
+        // Locked phone or no room: nothing is touched.
+        let waiting = Storage.open(configuration, canJudge: false)
+        XCTAssertTrue(waiting.isWaiting)
+        XCTAssertEqual(try Data(contentsOf: url), damaged)
+
+        let new = Storage.open(configuration, canJudge: true)
+        XCTAssertTrue(new.isNew)
+        XCTAssertFalse(new.isWaiting)
+        new.container.mainContext.insert(AgendaItem(title: "a", start: .now, end: .now))
+        try new.container.mainContext.save()
+        let kept = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { (try? Data(contentsOf: $0)) == damaged }
+        XCTAssertEqual(kept.count, 1)
+
+        let again = Storage.open(configuration, canJudge: true)
+        XCTAssertFalse(again.isNew || again.isWaiting)
+        XCTAssertEqual(try again.container.mainContext.fetchCount(FetchDescriptor<AgendaItem>()), 1)
+    }
 }
