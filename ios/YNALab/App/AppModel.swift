@@ -79,6 +79,7 @@ final class AppModel {
         agenda.becameActive()
         alarms.becameActive()
         photos.becameActive()
+        music.becameActive()
     }
 
     func wentToBackground() {
