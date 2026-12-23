@@ -43,7 +43,8 @@ final class MusicUITests: XCTestCase {
 
     func testListenOnThePhone() {
         let app = launchDemo(open: "music")
-        let listen = app.switches["Ascolta sul telefono"].firstMatch
+        // While it plays the name also tells the delay.
+        let listen = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Ascolta sul telefono'")).firstMatch
         XCTAssertTrue(listen.waitForExistence(timeout: 15))
         listen.tap()
         XCTAssertTrue(app.staticTexts["Spotify sul PC, si sente sul telefono"].waitForExistence(timeout: 12))
@@ -60,10 +61,10 @@ final class MusicUITests: XCTestCase {
         let app = launchDemo(open: "music/equalizer")
         let band = app.descendants(matching: .any)["band-4"]
         XCTAssertTrue(band.waitForExistence(timeout: 15))
-        XCTAssertEqual(band.value as? String, "0 decibel")
+        XCTAssertEqual(band.value as? String, "meno 2 decibel")
         band.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
             .press(forDuration: 0.1, thenDragTo: band.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)), withVelocity: .slow, thenHoldForDuration: 0.2)
-        wait(band, "value == 'più 6 decibel'", "drag")
+        wait(band, "value == 'più 4 decibel'", "drag")
         XCTAssertTrue(app.buttons["Mio"].isSelected)
         picture("music-bent")
         app.buttons["Bassi"].tap()

@@ -1,15 +1,32 @@
 import XCTest
 
 extension XCTestCase {
-    /// Starts the app against the pretend PC of ios/Demo.
+    /// Starts the app against the pretend PC of ios/Demo, which begins again from its usual state.
     @MainActor
     func launchDemo(open: String? = nil, step: String? = nil) -> XCUIApplication {
+        resetPC()
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "YES", "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"]
         if let open { app.launchArguments += ["-open", open] }
         if let step { app.launchArguments += ["-step", step] }
         app.launch()
         return app
+    }
+
+    /// By hand and not with URLSession, which refuses http in a test.
+    private func resetPC() {
+        var input: InputStream?, output: OutputStream?
+        Stream.getStreamsToHost(withName: "127.0.0.1", port: 8765, inputStream: &input, outputStream: &output)
+        guard let input, let output else { return }
+        input.open()
+        output.open()
+        let body = #"{"scenario":"normal"}"#
+        let request = Array("POST /demo HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)".utf8)
+        _ = output.write(request, maxLength: request.count)
+        var answer = [UInt8](repeating: 0, count: 256)
+        _ = input.read(&answer, maxLength: answer.count)
+        input.close()
+        output.close()
     }
 
     /// Keeps a picture of the screen, also on disk when ios/Demo/gestures.sh asks for it.

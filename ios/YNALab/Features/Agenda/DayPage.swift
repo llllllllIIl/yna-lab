@@ -91,7 +91,8 @@ struct DayPage: View {
             .frame(width: width, height: height)
             .scaleEffect(held == nil ? 1 : 1.02)
             .shadow(color: .black.opacity(held == nil ? 0 : 0.5), radius: 14, y: 8)
-            .gesture(HoldDrag(isOn: event.isOurs && event.start >= day) { drag(event, $0) })
+            // Before the key inside, which would keep the finger for itself; a tap is over long before the hold.
+            .highPriorityGesture(HoldDrag(isOn: event.isOurs && event.start >= day) { drag(event, $0) })
             .overlay(alignment: .topLeading) { if held != nil { TimeTag(date: start).offset(x: -(Self.left - 10), y: -12) } }
             .offset(x: Self.left + CGFloat(held == nil ? place.column : 0) * (width + 8), y: from + 2)
             .zIndex(held == nil ? 0 : 2)

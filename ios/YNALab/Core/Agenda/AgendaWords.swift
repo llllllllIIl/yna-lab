@@ -63,8 +63,14 @@ enum AgendaWords {
         }
     }
 
-    /// Until an appointment: rounded up, so that "tra un minuto" is never late.
-    static func until(_ date: Date, now: Date) -> String { "tra " + length((date.timeIntervalSince(now) / 60).rounded(.up) * 60) }
+    /// Until an appointment: rounded up, so that "tra un minuto" is never late. From two days on, minutes no longer count.
+    static func until(_ date: Date, now: Date) -> String {
+        let seconds = (date.timeIntervalSince(now) / 60).rounded(.up) * 60
+        let hours = Int(seconds / 3600)
+        guard hours >= 48 else { return "tra " + length(seconds) }
+        let rest = hours % 24
+        return "tra \(hours / 24) giorni" + (rest == 0 ? "" : rest == 1 ? " e un'ora" : " e \(rest) ore")
+    }
 
     static func reminder(_ minutes: Int) -> String {
         switch minutes {
