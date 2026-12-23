@@ -53,7 +53,8 @@ final class MusicModel {
     private enum Key { static let loudness = "phoneLoudness" }
 
     init(connection: Connection, events: EventStream, sound owner: AudioSessionOwner, banners: Banners,
-         defaults: UserDefaults = .standard, engine: SoundEngine = SoundEngine()) {
+         defaults: UserDefaults = .standard, engine: SoundEngine? = nil) {
+        let engine = engine ?? SoundEngine()
         self.connection = connection
         self.events = events
         self.banners = banners
