@@ -50,6 +50,7 @@ final class AppModel {
         call.app = self
         dictation.problem = { [weak self] in self?.banners.problem($0, $1) }
         router.startCall = { [weak self] in self?.call.start($0) }
+        inbox.isCovered = { [weak self] in self.map { $0.call.isActive && $0.call.isExpanded } ?? false }
     }
 
     /// Something goes on with the app in the background: the PC's sound or a call.

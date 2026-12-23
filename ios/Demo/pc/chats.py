@@ -77,7 +77,16 @@ def public(chat):
     return {"id": chat["id"], "title": chat["title"], "project": chat["project"], "state": chat["state"], "activity": chat["activity"],
             "since": chat["since"], "updatedAt": chat["updatedAt"], "lastUser": last.get("user"), "lastClaude": last.get("claude"),
             "images": len(shown), "thumbnails": [i["id"] for i in shown[:4]], "unread": chat["unread"],
-            "reply": ["resume", "copy"] if chat["state"] == "closed" else ["note", "copy", "screen"], "question": chat["question"]}
+            "reply": ways(chat), "question": chat["question"]}
+
+
+def ways(chat):
+    """A question asked by the desktop app is answered only there; Rendering runs in a terminal, where a note gets through."""
+    if chat["state"] == "closed":
+        return ["resume", "copy"]
+    if chat["id"] == chat_id(samples.RENDERING):
+        return ["note", "copy"]
+    return ["screen", "note", "copy"] if chat["state"] in ("asks", "needs_approval") else ["note", "copy", "screen"]
 
 
 def open_chats():
@@ -191,7 +200,7 @@ async def deliver(chat, text, ticket, client):
         await asyncio.sleep(2.6)
         return tell("uncertain", "Forse non è arrivato: controlla la chat sul PC.")
     tell("delivered")
-    message(chat, "note" if ticket["via"] == "note" else "user", text, stamp())
+    message(chat, "user", text, stamp())
     withdraw(chat)
     chat.update(state="working", activity="Legge la tua risposta", since=stamp(), updatedAt=stamp(), unread=False, question=None)
     show(chat)

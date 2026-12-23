@@ -33,6 +33,31 @@ def claude(at, text, seconds=None, tools=None, images=()):
 THREE_VERSIONS = claude(2, "Ecco le tre versioni, stessa inquadratura e stessi materiali.", 840, 37, ("12", "13", "14"))
 
 
+FASTER_GALLERY = """La galleria adesso si apre in **un secondo**, anche con poca rete.
+
+## Cosa la rallentava
+- Le foto pesavano *6 MB* l'una
+- Venivano caricate tutte insieme
+  - anche quelle in fondo alla pagina
+
+| Pagina | Prima | Adesso |
+|---|---:|---:|
+| Galleria | 14,2 s | 1,1 s |
+| Casa sul lago | 9,8 s | 0,9 s |
+
+## Come aggiungere una foto
+1. Mettila nella cartella `foto/nuove`
+2. Avvia questo comando:
+
+```
+npm run foto -- --larghezza 1600
+```
+
+> Le foto originali restano dove sono.
+
+Le misure sono spiegate nella [guida](https://esempio.it/guida/foto)."""
+
+
 def scenes():
     """A long conversation, to scroll back through more than one page."""
     places = ["il molo", "la cucina", "la strada di notte", "il mercato", "la stazione", "il tetto", "il lago", "la cresta innevata"]
@@ -81,7 +106,7 @@ CHATS = [
         claude(6 * DAY, "Due basi bastano: quattro notti a Ortigia e tre a Cefalù. In mezzo Noto, la riserva di Vendicari e l'Etna.", 260, 14)]),
     (7, "Sito dello studio", "sito-studio", "closed", None, 11 * DAY, 11 * DAY, False, None, [
         user(11 * DAY + 45, "La galleria del sito è lenta sul telefono"),
-        claude(11 * DAY, "Le foto pesavano 6 MB l'una. Adesso la galleria si apre in un secondo anche con poca rete.", 1500, 61)]),
+        claude(11 * DAY, FASTER_GALLERY, 1500, 61)]),
     (8, "Bolletta della luce", "casa", "closed", None, 17 * DAY, 17 * DAY, False, None, [
         user(17 * DAY + 9, "Perché questa bolletta è più alta del solito?"),
         claude(17 * DAY, "Copre tre mesi invece di due. Il consumo al giorno è sceso del 4 per cento.", 75, 3)]),

@@ -1,0 +1,25 @@
+# Claude's page, one chat, the notices.
+claude-home          | 6  |                 | -open claude
+claude-home-away     | 9  |                 | -open claude -pc off
+claude-home-older    | 6  |                 | -open claude -step older
+claude-home-working  | 4  | working         | -open claude
+claude-home-large    | 6  |                 | -open claude -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+claude-home-none     | 4  |                 | -open claude -pc none
+claude-search        | 5  |                 | -open claude -step search-found
+claude-search-empty  | 5  |                 | -open claude -step search-empty
+claude-chat          | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000000
+claude-chat-chosen   | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000000 -step chosen
+claude-chat-viewer   | 8  |                 | -open claude/chat/00000000-0000-4000-8000-000000000000 -step viewer
+claude-chat-working  | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000001
+claude-chat-tone     | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000002 -step chosen
+claude-chat-pick     | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000003
+claude-chat-typing   | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000003 -step typing
+claude-chat-ways     | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000003 -step ways
+claude-chat-text     | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000007
+claude-chat-large    | 6  |                 | -open claude/chat/00000000-0000-4000-8000-000000000002 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+claude-chat-away     | 8  |                 | -open claude/chat/00000000-0000-4000-8000-000000000000 -pc off
+claude-notices       | 6  |                 | -open claude/notices
+claude-notices-answer| 7  |                 | -open claude/notices -step answer
+claude-notices-page  | 5  |                 | -open settings/notices
+claude-home-quiet    | 5  | quiet           | -open claude
+claude-notices-quiet | 5  | quiet           | -open claude/notices

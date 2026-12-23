@@ -60,7 +60,7 @@ struct PCChat: Codable, Hashable, Identifiable, Sendable {
     let lastClaude: String?
     let images: Int
     let thumbnails: [String]
-    let unread: Bool
+    var unread: Bool
     let reply: [ReplyWay]
     let question: ChatQuestion?
 }
