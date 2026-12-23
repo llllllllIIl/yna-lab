@@ -16,6 +16,8 @@ using YnaLab.Bridge.Setup;
 using YnaLab.Bridge.SystemInfo;
 using YnaLab.Bridge.Voice;
 
+if (args is [VoiceWorker.Argument, var voices])
+    return VoiceWorker.Run(voices);
 if (args.Contains("--install-startup"))
     return StartupInstaller.Install(Environment.ProcessPath!);
 if (args.Contains("--uninstall-startup"))
