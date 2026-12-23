@@ -69,9 +69,14 @@ jobs:
           set -o pipefail
           xcodebuild build -project YNALab.xcodeproj -scheme YNALab -configuration Release \
             -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION=2.0.$GITHUB_RUN_NUMBER CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | xcbeautify --renderer github-actions --quiet
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/YNALab.app Payload/
+          # The extension must have the version of the app, or iOS refuses to install them.
+          for plist in Payload/YNALab.app/Info.plist Payload/YNALab.app/PlugIns/YNALabScreen.appex/Info.plist; do
+            test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$plist")" = "$GITHUB_RUN_NUMBER"
+          done
           zip -qry YNALab.ipa Payload
 
       - uses: actions/upload-artifact@v4
@@ -90,10 +95,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: YNALab-ipa
-      - name: Publish as latest release
+      - name: Check the tools
+        run: cd ios/tools && python3 -m unittest
+      - name: Publish the release and the AltStore source
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release delete latest -y --cleanup-tag || true
-          gh release create latest YNALab.ipa --title "YNA Lab (latest)" \
-            --notes "Built from ${GITHUB_SHA::7}. Install YNALab.ipa with AltStore or Sideloadly."
+        run: bash ios/tools/publish.sh YNALab.ipa
