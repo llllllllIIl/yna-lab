@@ -20,7 +20,7 @@ jobs:
   try:
     name: ${{ github.ref_name }}
     runs-on: ${{ endsWith(github.ref_name, '-26') && 'macos-26' || 'macos-15' }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
