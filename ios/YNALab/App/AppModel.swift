@@ -41,7 +41,7 @@ final class AppModel {
         inbox = ClaudeInbox(connection: connection, events: events, router: router, banners: banners, notifications: notifications)
         pc = PCModel(connection: connection, events: events, banners: banners)
         music = MusicModel(connection: connection, events: events, sound: sound, banners: banners)
-        photos = PhotosModel(banners: banners)
+        photos = PhotosModel(banners: banners, sound: sound)
         agenda = AgendaStore(store: store, notifications: notifications)
         alarms = AlarmService(store: store, router: router, banners: banners, notifications: notifications)
         call = CallCenter()
