@@ -359,6 +359,8 @@ Phone → bridge, text:
 ```
 
 - `ack` after every picture shown: the bridge sends less when they are late. `refresh` asks for a key picture.
+- `ping` is answered at once with `pong`. While the user touches the screen the app sends one every 30 ms: a radio at rest delivers what arrives with twice the delay.
+- On a slow network the first picture of a page that changes at once is coarse, and the next ones sharpen it within a few tenths of a second.
 - `move`: from 0 to 1 on this monitor. The phone decides where the pointer is while a finger moves it. `button`: `left`, `right`, `middle`.
 - `wheel`: 1/120 of a notch (**not** the notches of `/ws/screen`), positive up and right.
 - `text` writes text as it is, after pressing Backspace `erase` times. A new line in it never presses Enter: Enter is `{"type":"key","key":"enter"}`, sent only when the user presses it. `key`: the names of `/ws/screen`, plus `insert`, `printscreen`, `menu`, `capslock`, `plus`, `minus`, `comma`, `period`, `mute`, `volumeup`, `volumedown`, `playpause`, `next`, `previous`, and `ctrl`, `alt`, `shift`, `win` alone. `count` from 1 to 50.

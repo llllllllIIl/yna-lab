@@ -24,6 +24,8 @@ public sealed class DesktopSource : IDisposable
 
     /// <summary>The pointer, when it has just changed.</summary>
     public PointerShape? NewShape { get; private set; }
+    /// <summary>How much of the monitor the last picture changed, from 0 to 1.</summary>
+    public double Changed { get; private set; }
     public int Width { get; }
     public int Height { get; }
     public int OutWidth { get; }
@@ -100,6 +102,7 @@ public sealed class DesktopSource : IDisposable
         {
             // The first frame always holds the whole desktop, even when nothing has moved for hours.
             var changed = info.LastPresentTime != 0 || _first;
+            Changed = _first ? 1 : changed ? Dirty(info.TotalMetadataBufferSize) : 0;
             _first = false;
             at = info.LastPresentTime != 0 ? info.LastPresentTime : System.Diagnostics.Stopwatch.GetTimestamp();
             if (info.PointerShapeBufferSize > 0) NewShape = PointerShape.Read(_dup, info.PointerShapeBufferSize);
@@ -107,6 +110,17 @@ public sealed class DesktopSource : IDisposable
             _dup.ReleaseFrame();
             return changed ? FeedStep.Picture : FeedStep.Nothing;
         }
+    }
+
+    /// <summary>What was only moved does not count: the encoder moves it too.</summary>
+    private double Dirty(uint size)
+    {
+        if (size == 0) return 0;
+        var places = new Vortice.RawRect[size / 16 + 1];
+        if (_dup.GetFrameDirtyRects((uint)places.Length * 16, places, out var used).Failure) return 0;
+        double area = 0;
+        foreach (var p in places.AsSpan(0, (int)used / 16)) area += (double)(p.Right - p.Left) * (p.Bottom - p.Top);
+        return Math.Min(1, area / ((double)Width * Height));
     }
 
     /// <summary>The last picture, in the size and colours of the encoder.</summary>

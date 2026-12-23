@@ -24,8 +24,8 @@ public sealed record VideoTools(IScreens Screens, IVideoFeeds Feeds, IDesktop De
 /// </summary>
 public sealed class VideoSession(WebSocket socket, int screen, string codec, RateController rate, VideoTools tools)
 {
-    private const int HeaderSize = 16, LongestMessage = 64 * 1024, FailuresBeforeJpeg = 4;
-    private const double BetweenPictures = 15, BetweenPointers = 15, BetweenPasses = 60, BetweenChecks = 500, SizeSettles = 4000, NoAnswer = 10_000;
+    private const int HeaderSize = 16, PassesAfterLight = 10, LongestMessage = 64 * 1024, FailuresBeforeJpeg = 4;
+    private const double BetweenPictures = 15, BetweenPointers = 15, BetweenPasses = 60, BetweenQuickPasses = 25, BetweenChecks = 500, SizeSettles = 4000, NoAnswer = 10_000;
 
     private readonly Channel<(ReadOnlyMemory<byte> Data, bool IsText)> _out =
         Channel.CreateUnbounded<(ReadOnlyMemory<byte>, bool)>(new() { SingleReader = true });
@@ -227,15 +227,16 @@ public sealed class VideoSession(WebSocket socket, int screen, string codec, Rat
         _hasNewRate = false;
         long opened = Stopwatch.GetTimestamp(), encoded = 0, checkedAt = opened, wrongSize = 0, pointed = 0;
         (int, int, bool)? pointer = null;
-        bool isNew = false, isOn = false;
+        bool isNew = false, isOn = false, isLight = false;
         var passes = 0;
+        var look = new Lightness();
         _lastUnit = opened;
         while (!ct.IsCancellationRequested)
         {
             switch (feed.Wait(isNew || passes > 0 ? 4 : 16))
             {
                 case FeedStep.Lost: return;
-                case FeedStep.Picture: (isNew, isOn, passes) = (true, true, feed.Passes); break;
+                case FeedStep.Picture: (isNew, isOn, passes) = (true, true, isLight ? PassesAfterLight : feed.Passes); break;
             }
             if (feed.NewShape is { } shape) Tell(shape);
             if (Since(pointed) >= BetweenPointers)
@@ -269,7 +270,7 @@ public sealed class VideoSession(WebSocket socket, int screen, string codec, Rat
                 UseJpeg("the monitor stays off");
                 return;
             }
-            var isSharper = !isNew && passes > 0 && Since(encoded) > BetweenPasses;
+            var isSharper = !isNew && passes > 0 && Since(encoded) > (isLight ? BetweenQuickPasses : BetweenPasses);
             if (!(isNew || _wantsKey || isSharper) || Since(encoded) < BetweenPictures || _onTheWay.Count >= rate.MaxInFlight) continue;
             if (!feed.IsReady())
             {
@@ -282,7 +283,10 @@ public sealed class VideoSession(WebSocket socket, int screen, string codec, Rat
             if (!isNew) passes--;
             isNew = false;
             encoded = Stopwatch.GetTimestamp();
-            feed.Encode(key);
+            var floor = f.Codec == VideoFormat.H264 ? look.Floor(Milliseconds(encoded), feed.Changed, key, f.VideoWidth * f.VideoHeight, rate.LinkBps) : 0;
+            if (floor > 0) (isLight, passes) = (true, PassesAfterLight);
+            else if (passes == 0) isLight = false;
+            feed.Encode(key, floor);
         }
     }
 

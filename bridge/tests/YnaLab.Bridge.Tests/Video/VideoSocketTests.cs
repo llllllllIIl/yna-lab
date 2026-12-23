@@ -41,10 +41,19 @@ internal sealed class PretendFeed(PretendFeeds owner, string codec, int width, i
 
     public bool IsReady() => !_isBusy;
 
-    public void Encode(bool key)
+    /// <summary>What the next change is like, and how heavy its picture.</summary>
+    public double Changed { get; set; }
+    public volatile int Weight = 2;
+    public readonly List<int> Floors = [];
+
+    public void Encode(bool key, int floor)
     {
+        lock (Floors) Floors.Add(floor);
+        var data = new byte[Weight];
+        Changed = 0;
+        (data[0], data[1]) = (++_count, key ? (byte)'K' : (byte)'-');
         if (GivesNothing) _isBusy = true;
-        else onPicture(new(new[] { ++_count, key ? (byte)'K' : (byte)'-' }, key, 1_234_567 * (System.Diagnostics.Stopwatch.Frequency / 1_000_000)));
+        else onPicture(new(data, key, 1_234_567 * (System.Diagnostics.Stopwatch.Frequency / 1_000_000)));
     }
 
     public void SetBitrate(int bitsPerSecond) => Rates.Add(bitsPerSecond);
@@ -211,6 +220,31 @@ public sealed class VideoSocketTests : IDisposable
         _feeds.Last.Passes = 0;
         _feeds.Last.Change();
         Assert.Equal(5u, (await phone.PictureAsync()).Number);
+    }
+
+    [Fact]
+    public async Task On_a_slow_network_a_new_page_comes_light_and_then_sharpens()
+    {
+        await using var phone = await WatchAsync();
+        await phone.PictureAsync();
+        var feed = _feeds.Last;
+        feed.Change();
+        await phone.PictureAsync();
+        feed.Weight = 40_000;
+        for (var i = 0; i < 5; i++)
+        {
+            feed.Change();
+            var heavy = await phone.PictureAsync(confirms: false);
+            await Task.Delay(120);
+            await phone.SendAsync(new { type = "ack", seq = heavy.Number });
+        }
+        feed.Weight = 2;
+        feed.Changed = 1;
+        await Task.Delay(200);
+        feed.Change();
+        for (var i = 0; i < 11; i++) await phone.PictureAsync(); // the light one and ten that sharpen it
+        lock (feed.Floors) Assert.Equal((18, 1), (feed.Floors.Count, feed.Floors.Count(f => f > 0)));
+        lock (feed.Floors) Assert.True(feed.Floors[7] > 0);
     }
 
     [Fact]

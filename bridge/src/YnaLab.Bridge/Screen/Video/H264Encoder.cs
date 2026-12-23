@@ -100,6 +100,9 @@ public sealed class H264Encoder : IDisposable
         _api?.Set(CodecApi.MeanBitRate, (uint)bps);
     }
 
+    /// <summary>The finest quantizer allowed from the next picture on; 0 frees it. A card that does not know this ignores it.</summary>
+    public void SetFloor(int quantizer) => _api?.Set(CodecApi.MinQp, (uint)quantizer);
+
     public void RequestKeyFrame() => _api?.Set(CodecApi.ForceKeyFrame, 1u);
 
     /// <summary>Call only after WaitReady returned true. tag comes back with the encoded unit.</summary>

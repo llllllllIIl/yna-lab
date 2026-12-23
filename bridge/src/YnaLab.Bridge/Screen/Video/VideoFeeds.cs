@@ -29,6 +29,7 @@ internal sealed class H264Feed : IVideoFeed
     private readonly H264Encoder _encoder;
     private bool _isReady;
     private long _at;
+    private int _floor;
 
     public H264Feed(string device, int maxWidth, int bitrate, Action<EncodedPicture> onPicture)
     {
@@ -47,23 +48,30 @@ internal sealed class H264Feed : IVideoFeed
 
     public VideoFormat Format { get; }
     public int Passes => 5;
+    public double Changed { get; private set; }
     public PointerShape? NewShape => _source.NewShape;
 
     public FeedStep Wait(int milliseconds)
     {
         if (_encoder.Failed) return FeedStep.Lost;
         var step = _source.Acquire(milliseconds, out var at);
-        if (step == FeedStep.Picture && _at == 0) _at = at;
+        if (step == FeedStep.Picture)
+        {
+            if (_at == 0) _at = at;
+            Changed = Math.Min(1, Changed + _source.Changed);
+        }
         return step;
     }
 
     public bool IsReady() => _isReady = _isReady || _encoder.WaitReady(0);
 
-    public void Encode(bool key)
+    public void Encode(bool key, int floor)
     {
         if (key) _encoder.RequestKeyFrame();
+        if (floor != _floor) _encoder.SetFloor(_floor = floor);
         _encoder.Encode(_source.Convert(), _at == 0 ? Stopwatch.GetTimestamp() : _at);
         _at = 0;
+        Changed = 0;
         _isReady = false;
     }
 
@@ -102,6 +110,7 @@ internal sealed class JpegFeed : IVideoFeed
 
     public VideoFormat Format { get; }
     public int Passes => 0;
+    public double Changed => 0;
     public PointerShape? NewShape => null;
 
     public FeedStep Wait(int milliseconds)
@@ -129,7 +138,7 @@ internal sealed class JpegFeed : IVideoFeed
 
     public bool IsReady() => true;
 
-    public void Encode(bool key) => _onPicture(new(JpegEncoder.Encode(_last, _quality, _maxWidth), true, _at));
+    public void Encode(bool key, int floor) => _onPicture(new(JpegEncoder.Encode(_last, _quality, _maxWidth), true, _at));
 
     public void SetBitrate(int bitsPerSecond) => _quality = bitsPerSecond switch { >= 6_000_000 => 75, >= 3_000_000 => 60, >= 1_000_000 => 45, _ => 35 };
 
