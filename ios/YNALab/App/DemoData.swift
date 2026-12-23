@@ -41,6 +41,7 @@ enum DemoData {
         weekday.label = "Lavoro"
         weekend.label = "Fine settimana"
         gym.label = "Palestra"
+        gym.scheduledFor = .distantFuture
         if LaunchOptions.step != "none" { for alarm in [weekday, weekend, gym] { store.mainContext.insert(alarm) } }
         try? store.mainContext.save()
     }

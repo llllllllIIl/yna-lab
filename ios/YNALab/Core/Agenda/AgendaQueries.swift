@@ -81,14 +81,25 @@ enum AgendaQueries {
     }
 
     /// Free time of more than an hour between two appointments of the day.
-    static func gaps(_ events: [AgendaEvent], longerThan seconds: TimeInterval = 3600) -> [DateInterval] {
+    /// `now`: of the time that is passing only what is left counts, when it is at least half an hour.
+    static func gaps(_ events: [AgendaEvent], longerThan seconds: TimeInterval = 3600, from now: Date? = nil) -> [DateInterval] {
         var out: [DateInterval] = []
         var busy: Date?
         for event in events where !event.isAllDay {
             if let busy, event.start.timeIntervalSince(busy) > seconds { out.append(DateInterval(start: busy, end: event.start)) }
             busy = max(busy ?? event.end, event.end)
         }
-        return out
+        guard let now else { return out }
+        return out.compactMap { gap in
+            guard gap.start < now, gap.end > now else { return gap }
+            return gap.end.timeIntervalSince(now) >= 1800 ? DateInterval(start: now, end: gap.end) : nil
+        }
+    }
+
+    /// The next quarter of an hour, or this one if it begins now.
+    static func quarter(after date: Date, calendar: Calendar) -> Date {
+        let day = calendar.startOfDay(for: date)
+        return day.addingTimeInterval((date.timeIntervalSince(day) / 900).rounded(.up) * 900)
     }
 
     // MARK: Now

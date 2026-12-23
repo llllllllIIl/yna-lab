@@ -160,6 +160,17 @@ final class AlarmServiceTests: XCTestCase {
         XCTAssertNotNil(service.next(after: Date()))
     }
 
+    func testAChangeWithoutPermissionWaitsToo() async throws {
+        let service = try service()
+        var alarm = try await service.put(AlarmSpec(hour: 7, minute: 30))
+        ringer.isAllowed = false
+        alarm.hour = 9
+        try await service.put(alarm)
+        ringer.isAllowed = true
+        await service.check()
+        XCTAssertEqual(ringer.rings.values.map(\.when), [.clock(hour: 9, minute: 30, weekdays: [])])
+    }
+
     func testAnAlarmOfVersionOneIsScheduledAgain() async throws {
         let old = AlarmEntry(hour: 7, minute: 30, weekdays: [2])
         try await ringer.schedule(AlarmRing(id: old.id, alarm: old.id, when: .clock(hour: 7, minute: 30, weekdays: [2]), title: "", sound: "", isCall: true, snoozeMinutes: 9))
@@ -214,7 +225,8 @@ final class AlarmServiceTests: XCTestCase {
 
     func testCallsBackLater() async throws {
         let service = try service()
-        var alarm = AlarmSpec(hour: 7, minute: 30)
+        // Not in the next minutes, whatever the time of this test.
+        var alarm = AlarmSpec(hour: (Calendar.current.component(.hour, from: Date()) + 12) % 24, minute: 30)
         alarm.snoozeMinutes = 5
         alarm = try await service.put(alarm)
         ringer.ring(alarm.nameInSystem)
@@ -224,9 +236,10 @@ final class AlarmServiceTests: XCTestCase {
         guard case .date(let date)? = ringer.rings.values.first?.when else { return XCTFail("a date") }
         XCTAssertEqual(date.timeIntervalSinceNow, 300, accuracy: 5)
         XCTAssertEqual(service.next(after: Date()).map { abs($0.timeIntervalSince(date)) < 1 }, true)
-        // The clean-up knows it.
+        // The clean-up knows it, and that the alarm has rung.
         await service.check()
         XCTAssertEqual(ringer.rings.count, 1)
+        XCTAssertEqual(service.alarms.map(\.enabled), [false])
     }
 
     func testAnsweredOnTheLockScreen() async throws {

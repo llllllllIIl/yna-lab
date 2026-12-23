@@ -61,8 +61,8 @@ struct DayPage: View {
             ForEach(0..<25, id: \.self) { index in
                 HourRow(hour: index, height: hour, light: light.map { $0 - Self.top - CGFloat(index) * hour }).offset(y: Self.top + CGFloat(index) * hour)
             }
-            ForEach(AgendaQueries.gaps(events), id: \.start) { gap in
-                Button { new(gap.start) } label: {
+            ForEach(AgendaQueries.gaps(events, from: isToday ? now : nil), id: \.end) { gap in
+                Button { new(AgendaQueries.quarter(after: gap.start, calendar: calendar)) } label: {
                     Text("Libero per \(AgendaWords.length(gap.duration))").type(.secondary).foregroundStyle(Theme.text2)
                         .padding(.leading, 14)
                         .frame(width: room, height: max(30, y(gap.end) - y(gap.start) - 12), alignment: .leading)

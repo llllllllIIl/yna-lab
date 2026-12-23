@@ -26,7 +26,9 @@ while IFS='|' read -r name wait scenario args; do
   pid=$(xcrun simctl launch --terminate-running-process "$SIM" $ID -demo YES -AppleLanguages "(it)" -AppleLocale it_IT $args | sed -n 's/.*: //p')
   for _ in $(seq 60); do [[ -f $READY ]] && break; sleep 0.5; done
   [[ -f $READY ]] || echo "::warning::$name: the app was slow to open"
-  sleep "$wait"
+  # The Macs of the build draw slowly: what is seen comes a while after what the app has done.
+  sleep $((wait + ${SLOW:-3}))
+  echo "$name: $(ps -o %cpu= -p "$pid" 2> /dev/null | tr -d ' ')% of a processor" >> "$OUT/effort.log"
   # An app in the simulator is an ordinary process of the Mac.
   if [[ -z $pid ]] || ! kill -0 "$pid" 2> /dev/null; then echo "::error::the app is not running in the state $name"; echo "$name: the app is not running" >> "$OUT/screens.log"; BAD=1; fi
   xcrun simctl io "$SIM" screenshot --type=png "$OUT/$name.png" > /dev/null 2>&1 || { echo "::warning::no picture of $name"; BAD=1; }

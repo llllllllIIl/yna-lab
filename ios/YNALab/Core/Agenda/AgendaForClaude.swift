@@ -158,7 +158,8 @@ enum ClaudeAgenda {
 
     private static func end(_ args: JSONValue, start: Date, isDay: Bool, normal: TimeInterval, _ calendar: Calendar) throws -> Date {
         guard let text = args["end"]?.string else { return start.addingTimeInterval(normal) }
-        guard var (end, endIsDay) = date(text, calendar) else { throw PhoneActionError.invalid }
+        guard let (last, endIsDay) = date(text, calendar) else { throw PhoneActionError.invalid }
+        var end = last
         // A whole day ends where the next one begins: "from the 3rd to the 3rd" is one day.
         if isDay, endIsDay, end == start { end = calendar.date(byAdding: .day, value: 1, to: end) ?? end }
         guard end > start, end.timeIntervalSince(start) <= 366 * 86400 else { throw PhoneActionError.invalid }

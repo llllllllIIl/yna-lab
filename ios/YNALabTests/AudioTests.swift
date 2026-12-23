@@ -215,7 +215,7 @@ final class AudioTests: XCTestCase {
         let memory = AVAudioEngine()
         try memory.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 1024)
         let engine = SoundEngine { memory }
-        engine.buffer.setTarget(2000)
+        engine.buffer.setTarget(40_000)
         try engine.start(sampleRate: 44100)
         engine.equalize(gains)
         try await Task.sleep(for: .milliseconds(400))

@@ -15,7 +15,7 @@ struct CodeBoxes: View {
         }
         .accessibilityHidden(true)
         .overlay {
-            TextField("Codice di 6 cifre", text: $code)
+            TextField("", text: $code)
                 .keyboardType(.numberPad)
                 .textContentType(.oneTimeCode)
                 .focused(isFocused)
@@ -23,6 +23,7 @@ struct CodeBoxes: View {
                 .tint(.clear)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(.rect)
+                .accessibilityLabel("Codice di 6 cifre")
                 .accessibilityIdentifier("code")
         }
         .animation(.easeOut(duration: 0.12), value: code)

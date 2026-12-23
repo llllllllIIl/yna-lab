@@ -351,9 +351,9 @@ private struct PCVolume: View {
     var body: some View {
         HStack(spacing: 16) {
             Icon(.volumeLow, size: 22)
-            NeonSlider(value: Binding(get: { music.volume }, set: { music.setVolume($0) }), name: "Volume del PC") { isEditing in
+            NeonSlider(value: Binding(get: { music.volume }, set: { music.setVolume($0) }), name: "Volume del PC", onEditing: { isEditing in
                 if !isEditing { music.setVolume(music.volume, isLast: true) }
-            }
+            })
             Icon(.volumeHigh, size: 22)
         }
         .foregroundStyle(Theme.text2)

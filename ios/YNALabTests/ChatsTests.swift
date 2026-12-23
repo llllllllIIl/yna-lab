@@ -36,13 +36,13 @@ final class ChatShelfTests: XCTestCase {
 
     func testTheFirstPageKeepsWhatIsOlder() {
         var shelf = ChatShelf()
-        shelf.take(first: [chat("a", ago: 1), chat("b", .closed, ago: 10)], limit: 2)
+        shelf.take(first: [chat("a", ago: 1), chat("b", .closed, ago: 10), chat("e", .closed, ago: 15)], limit: 3)
         XCTAssertFalse(shelf.isComplete)
-        shelf.take(older: [chat("c", .closed, ago: 20)], limit: 2)
+        shelf.take(older: [chat("c", .closed, ago: 20)], limit: 3)
         XCTAssertTrue(shelf.isComplete)
         // "b" was deleted on the PC, "c" is older than the page.
-        shelf.take(first: [chat("a", ago: 0), chat("d", .closed, ago: 5)], limit: 2)
-        XCTAssertEqual(Set(shelf.chats.map(\.id)), ["a", "d", "c"])
+        shelf.take(first: [chat("a", ago: 0), chat("d", .closed, ago: 5), chat("e", .closed, ago: 15)], limit: 3)
+        XCTAssertEqual(Set(shelf.chats.map(\.id)), ["a", "d", "e", "c"])
         XCTAssertTrue(shelf.isComplete)
     }
 

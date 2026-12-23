@@ -148,7 +148,9 @@ final class AlarmService {
             return alarm
         }
         guard await isAllowed(asks: asks) else {
-            alarm.scheduledFor = nil
+            // A name that the system does not know: with the permission the check schedules this one and cancels the old one.
+            alarm.systemID = UUID()
+            alarm.scheduledFor = AlarmPlan.next(alarm, after: Date())
             return alarm
         }
         let new = UUID()
@@ -294,9 +296,18 @@ final class AlarmService {
             return
         }
         guard ringing?.id != id else { return }
+        hasRung(id)
         let alarm = alarms.first { $0.nameInSystem == id } ?? alarm(extras[id]?.alarm)
         ringing = Ringing(id: id, alarm: alarm?.id, snoozeMinutes: alarm?.snoozeMinutes ?? snoozeMinutes)
         if isActive { router.open(.ringing) }
+    }
+
+    /// After a journey it can ring before the date that was written down: without this, one that rings once would ring again.
+    private func hasRung(_ id: UUID) {
+        let now = Date()
+        guard var alarm = alarms.first(where: { $0.nameInSystem == id }), alarm.scheduledFor ?? .distantFuture > now else { return }
+        alarm.scheduledFor = now
+        try? keep(alarm)
     }
 
     private func offer(_ alarm: AlarmSpec) {
@@ -345,6 +356,7 @@ final class AlarmService {
             let alarm = alarms.first { $0.nameInSystem == id } ?? alarm(extras[id]?.alarm)
             let date = Date().addingTimeInterval(Double(alarm?.snoozeMinutes ?? snoozeMinutes) * 60)
             try await ringExtra(for: alarm, at: date)
+            hasRung(id)
             ringer.stop(id)
             drop(id)
             if ringing?.id == id { ringing = nil }

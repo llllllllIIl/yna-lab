@@ -87,6 +87,16 @@ final class AgendaQueriesTests: XCTestCase {
         XCTAssertEqual(gaps, [DateInterval(start: Rome.at(22, 14), end: Rome.at(22, 16))])
     }
 
+    func testFreeTimeThatIsPassing() {
+        let events = AgendaQueries.events([entry("a", Rome.at(22, 9), Rome.at(22, 10)), entry("b", Rome.at(22, 12), Rome.at(22, 13))], in: Rome.day(22), calendar: Rome.calendar)
+        func gaps(_ now: Date) -> [DateInterval] { AgendaQueries.gaps(events, from: now) }
+        XCTAssertEqual(gaps(Rome.at(22, 8)), [DateInterval(start: Rome.at(22, 10), end: Rome.at(22, 12))])
+        XCTAssertEqual(gaps(Rome.at(22, 10, 41)), [DateInterval(start: Rome.at(22, 10, 41), end: Rome.at(22, 12))])
+        XCTAssertEqual(gaps(Rome.at(22, 11, 40)), [])
+        XCTAssertEqual(AgendaQueries.quarter(after: Rome.at(22, 10, 41), calendar: Rome.calendar), Rome.at(22, 10, 45))
+        XCTAssertEqual(AgendaQueries.quarter(after: Rome.at(22, 10, 45), calendar: Rome.calendar), Rome.at(22, 10, 45))
+    }
+
     func testHowTheDayIsGoing() {
         let events = AgendaQueries.events([entry("a", Rome.at(22, 9), Rome.at(22, 10)), entry("b", Rome.at(22, 15), Rome.at(22, 16))], in: Rome.day(22), calendar: Rome.calendar)
         XCTAssertEqual(AgendaQueries.moment(events, now: Rome.at(22, 8)), .next(events[0]))
