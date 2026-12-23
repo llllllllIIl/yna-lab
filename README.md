@@ -5,11 +5,11 @@
 <p align="center">
   <a href="https://github.com/llllllllIIl/yna-lab/actions/workflows/ios.yml"><img alt="iPhone app" src="https://github.com/llllllllIIl/yna-lab/actions/workflows/ios.yml/badge.svg"></a>
   <a href="https://github.com/llllllllIIl/yna-lab/actions/workflows/bridge.yml"><img alt="PC bridge" src="https://github.com/llllllllIIl/yna-lab/actions/workflows/bridge.yml/badge.svg"></a>
-  <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-00D2FF?logo=apple&logoColor=white">
-  <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-Swift%206-8B5CF6?logo=swift&logoColor=white">
-  <img alt=".NET 10" src="https://img.shields.io/badge/PC-.NET%2010-00D2FF?logo=dotnet&logoColor=white">
-  <img alt="Claude" src="https://img.shields.io/badge/chat-Claude-8B5CF6">
-  <a href="https://github.com/llllllllIIl/yna-lab/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-YNALab.ipa-00D2FF"></a>
+  <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-1278FF?logo=apple&logoColor=white">
+  <img alt="SwiftUI" src="https://img.shields.io/badge/app-SwiftUI-1278FF?logo=swift&logoColor=white">
+  <img alt=".NET 10" src="https://img.shields.io/badge/PC-.NET%2010-1278FF?logo=dotnet&logoColor=white">
+  <img alt="Claude" src="https://img.shields.io/badge/chat-Claude-1278FF">
+  <a href="https://github.com/llllllllIIl/yna-lab/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-YNALab.ipa-1278FF"></a>
 </p>
 
 <p align="center"><b>Your iPhone as a remote for your PC.</b><br>
