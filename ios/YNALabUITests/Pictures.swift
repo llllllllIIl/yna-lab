@@ -3,8 +3,8 @@ import XCTest
 extension XCTestCase {
     /// Starts the app against the pretend PC of ios/Demo, which begins again from its usual state.
     @MainActor
-    func launchDemo(open: String? = nil, step: String? = nil) -> XCUIApplication {
-        resetPC()
+    func launchDemo(open: String? = nil, step: String? = nil, scenario: String = "normal") -> XCUIApplication {
+        startPC(scenario)
         let app = XCUIApplication()
         app.launchArguments = ["-demo", "YES", "-AppleLanguages", "(it)", "-AppleLocale", "it_IT"]
         if let open { app.launchArguments += ["-open", open] }
@@ -13,14 +13,14 @@ extension XCTestCase {
         return app
     }
 
-    /// By hand and not with URLSession, which refuses http in a test.
-    private func resetPC() {
+    /// By hand: it waits for the answer, so the app starts after it.
+    private func startPC(_ scenario: String) {
         var input: InputStream?, output: OutputStream?
         Stream.getStreamsToHost(withName: "127.0.0.1", port: 8765, inputStream: &input, outputStream: &output)
         guard let input, let output else { return }
         input.open()
         output.open()
-        let body = #"{"scenario":"normal"}"#
+        let body = "{\"scenario\":\"\(scenario)\"}"
         let request = Array("POST /demo HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)".utf8)
         _ = output.write(request, maxLength: request.count)
         var answer = [UInt8](repeating: 0, count: 256)

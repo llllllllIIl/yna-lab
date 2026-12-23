@@ -6,17 +6,7 @@ final class ClaudeTests: AppTestCase {
     private let texts = "claude/chat/00000000-0000-4000-8000-000000000002"
     private let holidays = "claude/chat/00000000-0000-4000-8000-000000000003"
 
-    override func setUp() async throws {
-        continueAfterFailure = false
-        try await scenario("normal")
-    }
-
-    private func scenario(_ name: String) async throws {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:8765/demo")!)
-        request.httpMethod = "POST"
-        request.httpBody = Data("{\"scenario\":\"\(name)\"}".utf8)
-        _ = try await URLSession.shared.data(for: request)
-    }
+    override func setUp() { continueAfterFailure = false }
 
     @MainActor
     private func saying(_ app: XCUIApplication, _ words: String) -> XCUIElement {
@@ -84,9 +74,8 @@ final class ClaudeTests: AppTestCase {
     }
 
     @MainActor
-    func testADoubtfulAnswerSaysIt() async throws {
-        try await scenario("reply-uncertain")
-        let app = launchDemo(open: holidays, step: "typing")
+    func testADoubtfulAnswerSaysIt() {
+        let app = launchDemo(open: holidays, step: "typing", scenario: "reply-uncertain")
         let send = app.buttons["send-reply"]
         XCTAssertTrue(send.waitForExistence(timeout: 20))
         send.tap()
@@ -129,9 +118,8 @@ final class ClaudeTests: AppTestCase {
     }
 
     @MainActor
-    func testANoticeArrivesWhileTheAppIsOpen() async throws {
-        try await scenario("working")
-        let app = launchDemo(open: "pc")
+    func testANoticeArrivesWhileTheAppIsOpen() {
+        let app = launchDemo(open: "pc", scenario: "working")
         XCTAssertTrue(saying(app, "Rendering ha finito").waitForExistence(timeout: 25))
         picture("claude-test-banner")
         app.buttons["Apri"].firstMatch.tap()

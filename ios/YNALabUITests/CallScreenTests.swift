@@ -16,8 +16,7 @@ final class CallScreenTests: AppTestCase {
     @MainActor
     func testMuteReduceComeBackAndHangUp() {
         let app = openCall("listening")
-        key(app, "Spegni il microfono").tap()
-        XCTAssertTrue(key(app, "Riattiva il microfono").waitForExistence(timeout: 3))
+        tap(key(app, "Spegni il microfono"), until: key(app, "Riattiva il microfono"))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Microfono spento'")).firstMatch.waitForExistence(timeout: 3))
         picture("call-test-muted")
 
