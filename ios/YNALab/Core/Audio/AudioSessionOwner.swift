@@ -11,6 +11,8 @@ final class AudioSessionOwner {
         case preview
         /// The alarm's call ringing inside the app.
         case ring
+        /// Words spoken into a field.
+        case dictation
         case call
 
         static func < (a: Use, b: Use) -> Bool { a.rawValue < b.rawValue }
@@ -83,6 +85,11 @@ final class AudioSessionOwner {
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try session.setActive(true)
             routeToSpeakerIfAlone()
+        case .dictation:
+            // The iPhone's own microphone: headphones keep their good sound for later and hear worse.
+            try session.setCategory(.record, mode: .default)
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+            try session.setActive(true)
         case .playback, .preview, .ring:
             try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
