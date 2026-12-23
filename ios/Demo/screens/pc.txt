@@ -1,0 +1,30 @@
+# The page of the PC and the remote screen.
+pc-page            | 5  |                 | -open pc
+pc-page-second     | 5  |                 | -open pc -step second-monitor
+pc-page-shutdown   | 5  | shutdown        | -open pc
+pc-page-away       | 16 |                 | -open pc -pc off
+pc-page-listening  | 6  |                 | -open pc -step listening
+pc-page-large      | 5  |                 | -open pc -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
+pc-page-largest    | 5  | shutdown        | -open pc -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+pc-page-repair     | 5  | unknown-phone   | -open pc
+pc-page-old        | 5  | old             | -open pc
+pc-page-searching  | 1  | asleep          | -open pc
+pc-sheet-shutdown  | 5  |                 | -open pc -step shutdown-sheet
+pc-sheet-sleep     | 5  |                 | -open pc -step sleep-sheet
+pc-sheet-load      | 16 |                 | -open pc -step load-sheet
+pc-remote          | 5  |                 | -open pc/screen/0
+pc-remote-ctrl     | 5  |                 | -open pc/screen/1 -step ctrl
+pc-remote-touch    | 5  |                 | -open pc/screen/0 -step touch
+pc-remote-typing   | 9  |                 | -open pc/screen/0 -step typing
+pc-remote-jpeg     | 5  | screen-jpeg     | -open pc/screen/0
+pc-remote-locked   | 5  | screen-locked   | -open pc/screen/0
+pc-remote-elevated | 5  | screen-elevated | -open pc/screen/0
+pc-remote-missing  | 5  | screen-missing  | -open pc/screen/1
+pc-remote-retry    | 5  | screen-retry    | -open pc/screen/0
+pc-remote-away     | 16 |                 | -open pc/screen/0 -pc off
+pc-remote-largest  | 9  |                 | -open pc/screen/0 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+pc-wide            | 9  |                 | -open pc/screen/0 -step landscape
+pc-wide-mirrored   | 6  |                 | -open pc/screen/0 -step mirrored
+pc-wide-full       | 6  |                 | -open pc/screen/0 -step full
+pc-wide-typing     | 8  |                 | -open pc/screen/0 -step typing-landscape
+pc-wide-locked     | 9  | screen-locked   | -open pc/screen/0 -step landscape

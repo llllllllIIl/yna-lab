@@ -42,6 +42,12 @@ struct BridgeClient: Sendable {
 
     func screens() async throws -> [ScreenInfo] { try await get("/screens") }
 
+    /// A JPEG of a monitor as it is now.
+    func snapshot(screen: Int, width: Int) async throws -> Data {
+        try await raw("GET", "/screens/\(screen)/snapshot.jpg", [URLQueryItem(name: "quality", value: "65"), URLQueryItem(name: "maxWidth", value: String(width))],
+                      patience: .list)
+    }
+
     func sendDiagnostics(_ log: Data) async throws {
         _ = try await raw("POST", "/diagnostics/phone", body: log, contentType: "application/x-ndjson", patience: .list)
     }
