@@ -7,6 +7,7 @@ struct PCView: View {
     @Environment(Router.self) private var router
     @Environment(MusicModel.self) private var music
     @Environment(\.isInFront) private var isInFront
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var front = 0
     @State private var sheet: Sheet?
 
@@ -82,9 +83,11 @@ struct PCView: View {
         let isTight = height < 850 || pc.shutdownAt != nil
         let names = pc.screens.map { (value: $0.index, title: pc.screens.count > 2 ? "\($0.index + 1)" : "Schermo \($0.index + 1)") }
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
+            let isLarge = typeSize > .xLarge
+            let row = isLarge ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+            row {
                 if names.count > 1 {
-                    Segments(names, selection: $front).frame(width: (width * 0.56).rounded())
+                    Segments(names, selection: $front).frame(width: isLarge ? width : (width * 0.56).rounded())
                 }
                 Button { router.open(.screen(front)) } label: { KeyLabel("Usa il PC", .expand) }
                     .buttonStyle(.key(.lit, height: 44))
@@ -122,11 +125,7 @@ struct PCView: View {
         switch LaunchOptions.step {
         case "shutdown-sheet": sheet = .shutdown
         case "sleep-sheet": sheet = .sleep
-        case "load-sheet":
-            Task {
-                try? await Task.sleep(for: .seconds(5))
-                sheet = .load(.cpu)
-            }
+        case "load-sheet": sheet = .load(.cpu) // its line grows while one looks
         case "second-monitor": front = 1
         case "listening": music.listen(true)
         default: break

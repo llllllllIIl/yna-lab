@@ -132,6 +132,7 @@ struct LoadSheet: View {
                 .frame(height: 166)
             }
             .padding(.top, 8)
+            .accessibilityHidden(true)
             HStack {
                 Text("Un minuto fa")
                 Spacer()
@@ -139,8 +140,8 @@ struct LoadSheet: View {
             }
             .type(.note).foregroundStyle(Theme.text2)
             .padding(.trailing, 44)
+            .accessibilityHidden(true)
         }
-        .accessibilityElement(children: .combine)
     }
 
     private func text(_ values: [Double]) -> String {

@@ -28,8 +28,13 @@ struct RemoteScreenView: View {
             let layout = layout(space)
             ZStack(alignment: .topLeading) {
                 picture(layout)
-                if layout.isLandscape { landscape(layout) } else { upright(layout) }
+                // The keys have a fixed place: their words grow only as far as they stay whole.
+                Group {
+                    if layout.isLandscape { landscape(layout) } else { upright(layout) }
+                }
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 row(layout).place(layout.row)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .opacity(isRowHidden(layout) ? 0 : 1)
                     .allowsHitTesting(!isRowHidden(layout))
                     .accessibilityHidden(isRowHidden(layout))

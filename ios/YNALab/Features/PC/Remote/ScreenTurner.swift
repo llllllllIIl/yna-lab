@@ -63,10 +63,17 @@ final class ScreenTurner {
         Task {
             for wait in [50, 350, 700] {
                 try? await Task.sleep(for: .milliseconds(wait))
-                let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-                let now = scene?.effectiveGeometry.interfaceOrientation == .landscapeLeft
-                if now != isMirrored { isMirrored = now }
+                guard let page = Self.page else { continue }
+                if (page == .landscapeLeft) != isMirrored { isMirrored = page == .landscapeLeft }
+                // iOS drops a request that comes while it is busy with another change of the page: ask again.
+                if wait > 50, let asked, asked != .landscapeLeft, asked == .portrait ? page.isLandscape : page.isPortrait {
+                    Orientation.set(allowed: asked, now: asked == .portrait ? .portrait : .landscapeRight)
+                }
             }
         }
+    }
+
+    private static var page: UIInterfaceOrientation? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?.effectiveGeometry.interfaceOrientation
     }
 }

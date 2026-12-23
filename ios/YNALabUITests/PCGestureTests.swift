@@ -140,6 +140,18 @@ final class PCGestureTests: XCTestCase {
         XCTAssertTrue(cancel.waitForNonExistence(timeout: 8))
     }
 
+    @MainActor
+    func testTheLastMinuteOfTheProcessor() {
+        let app = launchDemo(open: "pc")
+        let gauge = app.buttons["CPU"]
+        XCTAssertTrue(gauge.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 6)
+        gauge.tap()
+        let words = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Nell'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 8))
+        picture("pc-gesture-load")
+    }
+
     // MARK: Help
 
     @MainActor

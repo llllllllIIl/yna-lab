@@ -22,9 +22,9 @@ pc-remote-elevated | 5  | screen-elevated | -open pc/screen/0
 pc-remote-missing  | 5  | screen-missing  | -open pc/screen/1
 pc-remote-retry    | 5  | screen-retry    | -open pc/screen/0
 pc-remote-away     | 16 |                 | -open pc/screen/0 -pc off
-pc-remote-largest  | 5  |                 | -open pc/screen/0 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
-pc-wide            | 6  |                 | -open pc/screen/0 -step landscape
+pc-remote-largest  | 9  |                 | -open pc/screen/0 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+pc-wide            | 9  |                 | -open pc/screen/0 -step landscape
 pc-wide-mirrored   | 6  |                 | -open pc/screen/0 -step mirrored
 pc-wide-full       | 6  |                 | -open pc/screen/0 -step full
 pc-wide-typing     | 8  |                 | -open pc/screen/0 -step typing-landscape
-pc-wide-locked     | 6  | screen-locked   | -open pc/screen/0 -step landscape
+pc-wide-locked     | 9  | screen-locked   | -open pc/screen/0 -step landscape

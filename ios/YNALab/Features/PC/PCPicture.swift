@@ -25,8 +25,8 @@ struct PCPicture: View {
             .overlay {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFit().opacity(brightness)
-                } else if hasPlaceholder {
-                    Icon(.pc, size: 34).foregroundStyle(Theme.tick)
+                } else {
+                    Icon(.pc, size: 34).foregroundStyle(Theme.tick).opacity(hasPlaceholder ? 1 : 0)
                 }
             }
             .background(.black)
