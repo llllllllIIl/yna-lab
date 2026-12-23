@@ -72,6 +72,8 @@ struct ArcRuler: View, Animatable {
     /// Intervals between ticks.
     var ticks: Int
     var major = 11
+    /// The first long tick.
+    var phase = 0
     var minorLength: CGFloat = 6
     var majorLength: CGFloat = 10
     var growth: CGFloat = 4
@@ -104,7 +106,7 @@ struct ArcRuler: View, Animatable {
             for i in 0...ticks {
                 let angle = from + (to - from) * Double(i) / Double(ticks)
                 let near = position.map { Falloff.gauss(angle - $0, spread) } ?? 0
-                let isMajor = i % major == 0
+                let isMajor = i % major == phase
                 let length = (isMajor ? majorLength : minorLength) + growth * CGFloat(near)
                 var color = Theme.tick.mix(with: Theme.light, by: near * 0.8)
                 if let position, angle <= position + 0.01 {

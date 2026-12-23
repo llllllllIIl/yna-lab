@@ -42,28 +42,37 @@ final class AppModel {
         pc = PCModel(connection: connection, events: events, banners: banners)
         music = MusicModel(connection: connection, events: events, sound: sound, banners: banners)
         photos = PhotosModel(banners: banners, sound: sound)
-        agenda = AgendaStore(store: store, notifications: notifications)
-        alarms = AlarmService(store: store, router: router, banners: banners, notifications: notifications)
+        agenda = AgendaStore(store: store, router: router, banners: banners, notifications: notifications)
+        alarms = AlarmService(store: store, router: router, banners: banners, ringer: Self.ringer())
         call = CallCenter()
         call.app = self
         router.startCall = { [weak self] in self?.call.start($0) }
+    }
+
+    private static func ringer() -> AlarmRinger {
+        #if targetEnvironment(simulator)
+        if LaunchOptions.demo { return PretendRinger() }
+        #endif
+        return SystemRinger()
     }
 
     /// Something goes on with the app in the background: the PC's sound or a call.
     var isBusyInBackground: Bool { music.isListening || call.isActive }
 
     func start() {
-        connection.start()
-        alarms.start()
         #if targetEnvironment(simulator)
         if LaunchOptions.demo { DemoData.fill(store) }
         #endif
+        connection.start()
+        agenda.start()
+        alarms.start()
         if let route = LaunchOptions.open.flatMap(Route.init(path:)) { router.open(route) }
     }
 
     func becameActive() {
         connection.becameActive()
         events.run(true)
+        agenda.becameActive()
         alarms.becameActive()
         photos.becameActive()
     }
@@ -71,6 +80,7 @@ final class AppModel {
     func wentToBackground() {
         connection.wentToBackground(keepAlive: isBusyInBackground)
         events.run(isBusyInBackground)
+        alarms.wentToBackground()
         inbox.scheduleRefresh()
     }
 
