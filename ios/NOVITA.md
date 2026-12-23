@@ -2,7 +2,7 @@
 - Chiamate rifatte: Claude ascolta mentre parli, si interrompe se lo interrompi, usa una voce naturale e mostra foto, chat e permessi durante la chiamata.
 - In chiamata Claude legge le chat del PC, ci risponde, aggiunge impegni e mette sveglie.
 - Pagina Claude: tutte le chat del PC, con immagini e domande a cui rispondere dal telefono, e un avviso quando una chat ha qualcosa da mostrarti.
-- Schermo del PC in video, con il dito che muove il puntatore come un trackpad.
+- Schermo del PC in video e non più a singole immagini, quindi più fluido, con il dito che muove il puntatore come un trackpad.
 - Foto: lo scorrimento non ingrandisce più le immagini, con cestino e annulla.
 - Musica: si sente anche a schermo spento, con i tasti nella schermata di blocco e un equalizzatore da piegare con il dito.
 - Agenda e sveglie: scrivi "dentista giovedì alle 15", impegni che si ripetono, sveglie che suonano come una chiamata.

@@ -6,7 +6,7 @@ Sideloadly using your own Apple ID. See `docs/app-guide.md`.
 
 - `YNALab/Core` — logic: PC bridge, agenda, alarms, audio, screen, call.
 - `YNALab/Features` — screens (thin; change the look here and in `DesignSystem`).
-- `YNALab/DesignSystem` — colours, glass, animations, avatar.
+- `YNALab/DesignSystem` — colours, type, keys, rulers, motion.
 - `YNALabScreen` — screen-recording extension (Claude sees the iPhone during a call).
 
 The app's interface is in Italian.
