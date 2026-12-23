@@ -64,7 +64,7 @@ private struct PhotosHome: View {
             ScrollView {
                 LazyVStack(spacing: 0) {
                     top.id("top")
-                    if photos.overview.count > 0 { months }
+                    if !photos.overview.months.isEmpty { months }
                 }
                 .padding(.bottom, 24)
             }
