@@ -118,6 +118,11 @@ final class CaptionPagerTests: XCTestCase {
         XCTAssertTrue(split(text, 24).allSatisfy { $0.count <= 24 })
     }
 
+    func testANumberStaysWithItsUnit() {
+        XCTAssertEqual(split("Occupano 4,8 GB. Li chiudo?", 14), ["Occupano", "4,8\u{00A0}GB. Li", "chiudo?"])
+        XCTAssertEqual(split("Alle 10 e mezza", 60), ["Alle 10 e mezza"])
+    }
+
     func testTheWordBeingSaidIsLitWhole() {
         let page = CaptionPager.place(in: ["Tre programmi fermi"], spoken: 0.5)
         XCTAssertEqual(page.said, "Tre programmi")

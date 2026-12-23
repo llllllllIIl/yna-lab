@@ -31,7 +31,7 @@ final class CaptionPager {
 
     /// Pieces that fit, cut where the voice would breathe when that does not leave a piece too short.
     nonisolated static func split(_ text: String, fits: (String) -> Bool) -> [String] {
-        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        let words = keepingUnits(text.split(whereSeparator: \.isWhitespace).map(String.init))
         var pages: [String] = [], piece: [String] = []
         for word in words {
             if piece.isEmpty || fits((piece + [word]).joined(separator: " ")) {
@@ -45,6 +45,20 @@ final class CaptionPager {
         }
         if !piece.isEmpty { pages.append(piece.joined(separator: " ")) }
         return pages
+    }
+
+    /// "4,8 GB" is never cut in two.
+    private nonisolated static func keepingUnits(_ words: [String]) -> [String] {
+        let units: Set<String> = ["GB", "MB", "KB", "TB", "GHz", "MHz", "Hz", "km", "kg", "m", "W", "€", "%"]
+        var joined: [String] = []
+        for word in words {
+            if let last = joined.last, last.last?.isNumber == true, units.contains(word.trimmingCharacters(in: .punctuationCharacters.subtracting(["%"]))) {
+                joined[joined.count - 1] = last + "\u{00A0}" + word
+            } else {
+                joined.append(word)
+            }
+        }
+        return joined
     }
 
     /// The piece that contains this point of the sentence; words are lit whole.
