@@ -13,6 +13,8 @@ SONGS = [
     {"title": "Vetri appannati", "artist": "Lampare", "album": "Ultimo tram", "durationMs": 187_000, "cover": "copertina-2"},
     {"title": "Quota tremila", "artist": "Neve Rosa", "album": "Rifugi", "durationMs": 242_000, "cover": "copertina-3"},
 ]
+LONG = {"title": "Notturno per due tram e una fermata che non arriva mai", "artist": "Orchestra delle Strade Bagnate", "album": "Lettere dal capolinea",
+        "durationMs": 421_000, "cover": "copertina-2"}
 AD = {"title": "Pubblicità", "artist": "Spotify", "album": "", "durationMs": 30_000, "cover": None}
 NO_SOUND = "Non riesco a catturare l'audio del PC."
 
@@ -24,6 +26,8 @@ def media():
 
 
 scenario("music-ad", media={"songs": [AD], "position": 9_000})
+scenario("music-long", media={"songs": [LONG], "playing": False, "shuffle": False, "repeat": "track"})
+scenario("music-none", media={"songs": []})
 scenario("no-sound", media={"capture": False})
 
 

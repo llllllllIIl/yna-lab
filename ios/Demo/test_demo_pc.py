@@ -559,7 +559,7 @@ class Scenarios(Test):
     def test_all_answer(self):
         names = ask("GET", "/demo", token=None)[1]["scenarios"]
         paths = ("/health", "/status", "/chats", "/notifications", "/media", "/voices", "/screens", "/settings")
-        odd = {"unknown-phone": {401}, "old": {200, 404}, "quiet": {200, 204}}
+        odd = {"unknown-phone": {401}, "old": {200, 404}, "quiet": {200, 204}, "music-none": {200, 204}}
         for name in names:
             begin(name)
             if name == "asleep":
@@ -586,6 +586,11 @@ class Scenarios(Test):
             self.assertEqual((hello["chats"], hello["media"], hello["unread"]), ([], None, 0))
         begin("old")
         self.assertNotIn("api", get("/health"))
+        begin("music-none")
+        self.assertEqual(ask("GET", "/media")[0], 204)
+        ask("POST", "/media/open", {"query": ""})
+        time.sleep(1.8)
+        self.assertEqual(get("/media")["title"], "Strade di mezzanotte")
         begin("music-ad")
         self.assertTrue(get("/media")["isAd"])
         self.assertEqual(ask("POST", "/media/seek", {"positionMs": 1})[0], 409)

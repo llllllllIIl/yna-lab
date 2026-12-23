@@ -66,6 +66,7 @@ final class AppModel {
         events.run(true)
         alarms.becameActive()
         photos.becameActive()
+        music.becameActive()
     }
 
     func wentToBackground() {
