@@ -6,6 +6,8 @@ struct RootView: View {
     @Environment(Router.self) private var router
     @Environment(CallCenter.self) private var call
     @Environment(Connection.self) private var connection
+    /// Something covers the sections and has finished arriving.
+    @State private var isBuried = false
 
     var body: some View {
         @Bindable var router = router
@@ -14,6 +16,7 @@ struct RootView: View {
             sections
             if let cover = router.cover {
                 CoverView(cover: cover)
+                    .accessibilityHidden(call.isActive && call.isExpanded && cover != .ringing)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .zIndex(cover == .ringing ? 3 : 1)
             }
@@ -38,16 +41,17 @@ struct RootView: View {
         .task { LaunchOptions.sayReady() }
     }
 
+    private var isCovered: Bool { router.cover != nil || (call.isActive && call.isExpanded) }
+
     private var sections: some View {
         // On each piece: a piece that says "not hidden" counts more than what is around it.
-        let isCovered = router.cover != nil || (call.isActive && call.isExpanded)
-        return ZStack {
+        ZStack {
             ForEach(AppTab.allCases) { tab in
                 if router.opened.contains(tab) {
                     let isInFront = router.tab == tab
                     SectionView(tab: tab)
                         .environment(\.isInFront, isInFront && !isCovered)
-                        .opacity(isInFront ? 1 : 0)
+                        .opacity(isInFront && !isBuried ? 1 : 0)
                         .allowsHitTesting(isInFront)
                         .accessibilityHidden(!isInFront || isCovered)
                 }
@@ -62,6 +66,11 @@ struct RootView: View {
             .accessibilityHidden(isCovered)
         }
         .animation(Theme.Motion.panel, value: router.showsTabBar)
+        // A navigation stack does not hide its content from VoiceOver when it is told to: out of sight it does.
+        .task(id: isCovered) {
+            if isCovered { try? await Task.sleep(for: .milliseconds(600)) }
+            if !Task.isCancelled { isBuried = isCovered }
+        }
         .ignoresSafeArea(.keyboard, edges: router.showsTabBar ? .bottom : [])
     }
 }
