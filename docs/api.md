@@ -161,7 +161,7 @@ Bridge → phone (each with `seq`):
 
 - `ready.starting`: Claude is still being started on the PC (3 to 12 seconds, more if the PC is busy); `started` follows. A `say` can be sent already: it is answered as soon as Claude is there. If Claude cannot start, the `turn_end` of the first `say` tells why.
 - `heard`: the `say` arrived; the phone sends it again until then, the bridge ignores repetitions.
-- `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono). Sentences keep their order; the sounds too. `no_audio` instead of `audio`: the voice of the PC failed, the phone says that sentence with its own.
+- `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono, at `rate`: 44,100 with the present voices). Sentences keep their order; the sounds too. `no_audio` instead of `audio`: the voice of the PC failed, the phone says that sentence with its own.
 - `activity.kind`: `screen`, `phone`, `chats`, `web`, `files`, `command`, `agenda`, `other`.
 - `permission_request`: `question` is written to be read aloud. `risk` is decided by the bridge: `high` needs the button, a spoken yes is not enough. No answer before `expiresAt` means no. With a PC voice the sound of the question arrives as an `audio` message whose `id` is the one in `sentence`.
 - `turn_end.outcome`: `done`, `interrupted` or `error`; `error` is `login`, `limit`, `network`, `missing` or `unknown`, with a sentence for the user in `text`.
@@ -278,7 +278,7 @@ The PC can speak Claude's sentences in a call with its own voices. They are one 
 | `GET /voices` | `{"install":{"state":"missing"|"downloading"|"installed"|"failed","done":0,"total":145295768,"error":null},"voices":[{"id":"F1","name":"Donna 1","description":"…","installed":false,"sizeMb":145}]}` |
 | `POST /voices/install` | `202`; the progress is in `GET /voices` and in the `voices` events |
 | `DELETE /voices` | `204`: removes the download |
-| `GET /voices/{id}/sample` | `audio/wav`, one sentence · `404` · `409` not installed |
+| `GET /voices/{id}/sample` | `audio/wav`, one sentence · `404` · `409` not installed · `503` the voice does not answer now |
 
 ## Diagnostics
 
