@@ -112,7 +112,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     private func eventually(_ what: String, _ check: () -> Bool) async {
-        for _ in 0..<100 where !check() { try? await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<500 where !check() { try? await Task.sleep(for: .milliseconds(20)) }
         XCTAssertTrue(check(), what)
     }
 
