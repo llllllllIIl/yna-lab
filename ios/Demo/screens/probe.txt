@@ -1,0 +1,12 @@
+probe-z | 5 | | -open photos/tidy -probe z -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-o | 5 | | -open photos/tidy -probe o -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-s | 5 | | -open photos/tidy -probe s -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-g | 5 | | -open photos/tidy -probe g -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-p | 5 | | -open photos/tidy -probe p -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-q | 5 | | -open photos/tidy -probe q -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-b | 5 | | -open photos/tidy -probe b -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-n | 5 | | -open photos/tidy -probe n -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-u | 5 | | -open photos/tidy -probe u -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-d | 5 | | -open photos/tidy -probe d -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-t | 5 | | -open photos/tidy -probe t -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+probe-xxxl | 5 | | -open photos/tidy -probe z -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
