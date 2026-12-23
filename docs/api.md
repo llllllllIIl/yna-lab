@@ -144,11 +144,13 @@ Phone → bridge:
 Bridge → phone (each with `seq`):
 
 ```json
-{"type":"ready","seq":1,"resumed":false,"running":false,"approvals":[]}
-{"type":"heard","seq":2,"id":"<id of the say>"}
+{"type":"ready","seq":1,"resumed":false,"running":false,"starting":true,"approvals":[]}
+{"type":"started","seq":2}
+{"type":"heard","seq":3,"id":"<id of the say>"}
 {"type":"activity","seq":3,"kind":"chats","text":"Leggo le tue chat"}
 {"type":"sentence","seq":4,"id":"s7","text":"Rendering ha finito tre versioni della cucina."}
 {"type":"audio","seq":5,"id":"s7","rate":24000}
+{"type":"no_audio","seq":5,"id":"s7"}
 {"type":"permission_request","seq":6,"id":"p2","sentence":"s8","question":"Chiudo Discord, Steam ed Edge?","details":"Stop-Process …","risk":"high","expiresAt":"2026-12-22T09:43:00Z"}
 {"type":"permission_resolved","seq":7,"id":"p2","outcome":"allowed"}
 {"type":"phone_request","seq":8,"id":"r3","op":"alarm_add","args":{"hour":7,"minute":30,"weekdays":[2,3,4,5,6],"label":"Sveglia"},"expiresAt":"…"}
@@ -157,8 +159,9 @@ Bridge → phone (each with `seq`):
 {"type":"ended","seq":11,"text":"…"}
 ```
 
+- `ready.starting`: Claude is still being started on the PC (3 to 12 seconds, more if the PC is busy); `started` follows. A `say` can be sent already: it is answered as soon as Claude is there. If Claude cannot start, the `turn_end` of the first `say` tells why.
 - `heard`: the `say` arrived; the phone sends it again until then, the bridge ignores repetitions.
-- `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono). Sentences keep their order; the sounds too.
+- `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono). Sentences keep their order; the sounds too. `no_audio` instead of `audio`: the voice of the PC failed, the phone says that sentence with its own.
 - `activity.kind`: `screen`, `phone`, `chats`, `web`, `files`, `command`, `agenda`, `other`.
 - `permission_request`: `question` is written to be read aloud. `risk` is decided by the bridge: `high` needs the button, a spoken yes is not enough. No answer before `expiresAt` means no. With a PC voice the sound of the question arrives as an `audio` message whose `id` is the one in `sentence`.
 - `turn_end.outcome`: `done`, `interrupted` or `error`; `error` is `login`, `limit`, `network`, `missing` or `unknown`, with a sentence for the user in `text`.
@@ -213,7 +216,8 @@ Bridge → phone:
 {"type":"busy"}
 ```
 
-- One run at a time on the whole PC: another `user_message` during a run gets `busy`.
+- One run at a time on the whole PC: another `user_message` during a run gets `busy`. After `done` or `stop`, while Claude is still closing, one `user_message` is kept and starts by itself.
+- `isError`: the `assistant_text` before it says in Italian what went wrong.
 - `permission_request`: show Allow/Deny. No answer within 120 s, or a dropped connection, means Deny.
 - Reading and searching files needs no permission; everything else goes through `permission_request`.
 

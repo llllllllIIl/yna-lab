@@ -20,4 +20,7 @@ public sealed class BridgeConfig
 
     /// <summary>What the phone wants to be told about the chats. Null: never chosen.</summary>
     public NotificationSettings? Notifications { get; set; }
+
+    /// <summary>The model of the last call, "smart" or "fast".</summary>
+    public string? CallModel { get; set; }
 }

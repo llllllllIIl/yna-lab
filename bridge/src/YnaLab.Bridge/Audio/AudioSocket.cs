@@ -15,7 +15,7 @@ internal static class AudioSocket
             return;
         }
 
-        using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
+        using var socket = await ctx.WebSockets.AcceptWatchedAsync();
         using var connection = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, bridge.ApplicationStopping);
         var closed = WaitForCloseAsync(socket, connection);
         try

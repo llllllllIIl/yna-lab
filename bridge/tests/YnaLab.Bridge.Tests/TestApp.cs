@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using YnaLab.Bridge.Security;
+using YnaLab.Bridge.SystemInfo;
 
 namespace YnaLab.Bridge.Tests;
 
@@ -59,8 +60,10 @@ public sealed class TestApp : WebApplicationFactory<Program>
                 WorkspaceDir = Path.Combine(Root, "workspace"),
                 ClaudeProjectsDir = Path.Combine(Root, "claude-projects"),
                 ClaudeSessionsDir = Path.Combine(Root, "claude-sessions"),
+                ClaudePath = Path.Combine(Root, "no-claude.exe"), // a test never starts the real one
             });
             s.AddSingleton<IStartupFilter>(new RemoteIpFilter(_remoteIp));
+            s.AddSingleton<ISystemStats>(new FakeSystemStats(new StatsSnapshot(0, 0, null))); // the real one is heavy, and a test has no use for it
             _services?.Invoke(s);
         });
     }

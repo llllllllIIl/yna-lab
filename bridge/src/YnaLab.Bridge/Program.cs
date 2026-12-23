@@ -53,7 +53,7 @@ builder.Services.TryAddSingleton<IVolumeController, WindowsVolumeController>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<AdMuteWatcher>();
 builder.Services.AddSingleton(McpSecret.Create());
 builder.Services.AddSingleton<PermissionBroker>();
-builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTool), typeof(ComputerTools), .. CallModule.Tools]);
+builder.Services.AddMcpServer().WithHttpTransport(o => o.ConfigureSessionOptions = CallModule.ChooseTools).WithTools([typeof(ApprovalTool), typeof(ComputerTools), .. CallModule.Tools]);
 builder.Services.AddSingleton<ScreenshotScales>();
 builder.Services.AddSingleton<PhoneFrameStore>();
 builder.Services.AddSingleton<ChatHub>();
@@ -72,8 +72,7 @@ await app.Services.GetRequiredService<ConfigStore>().OpenAsync();
 _ = app.Services.GetRequiredService<ISystemStats>(); // start sampling now, not at the first /status
 
 app.UseMiddleware<AuthMiddleware>();
-// A phone that disappears (no more Wi-Fi, app suspended) is noticed within 25 seconds.
-app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(10), KeepAliveTimeout = TimeSpan.FromSeconds(15) });
+app.UsePhoneSockets();
 
 var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
               ?? typeof(Program).Assembly.GetName().Version?.ToString() ?? "0";

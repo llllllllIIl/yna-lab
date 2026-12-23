@@ -32,7 +32,7 @@ public sealed class ScreenHub(IScreens screens, IInputInjector input, ILogger<Sc
                 MaxWidth = Math.Clamp(int.TryParse(q["maxWidth"], out var mw) ? mw : 1280, 320, 3840),
             };
             var index = int.TryParse(q["screen"], out var i) ? i : 0;
-            using var socket = await ctx.WebSockets.AcceptWebSocketAsync();
+            using var socket = await ctx.WebSockets.AcceptWatchedAsync();
             await hub.RunAsync(socket, index, settings, ctx.RequestAborted);
         });
 

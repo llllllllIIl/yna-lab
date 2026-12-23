@@ -87,6 +87,7 @@ public class AudioCodecTests
         public IAudioEncoder Start(AudioCodec codec, int inputRate, int outputRate, Action<ReadOnlyMemory<byte>> output)
         {
             Assert.Equal(AudioCodec.Aac, codec);
+            LastSample = 0;
             lock (Started) Started.Add((inputRate, outputRate));
             Interlocked.Increment(ref Alive);
             return new Encoder(this, output);
@@ -119,11 +120,11 @@ public class AudioCodecTests
 
     private const float Before = 0.9f;
 
-    /// <summary>What is played while the encoder starts is thrown away: plays until something arrives.</summary>
-    private static Task WarmUpAsync(AudioRig rig, AdtsEncoders encoders) => AudioRig.EventuallyAsync(() =>
+    /// <summary>What is played while the encoder starts is thrown away: plays until something arrives to the last one.</summary>
+    private static Task WarmUpAsync(AudioRig rig, AdtsEncoders encoders, int started = 1) => AudioRig.EventuallyAsync(() =>
     {
         rig.Play(1, level: Before);
-        return encoders.LastSample == Before;
+        lock (encoders.Started) return encoders.Started.Count == started && encoders.LastSample == Before;
     });
 
     /// <summary>The number of the first sample of the frame, counting from the end of the warm-up; -1 for all the rest.</summary>
@@ -204,8 +205,7 @@ public class AudioCodecTests
         rig.Source.Format = new PcmFormat(44100, 2);
         rig.Source.Interrupt(null);
         rig.Quiet(300);
-        encoders.LastSample = 0;
-        await WarmUpAsync(rig, encoders);
+        await WarmUpAsync(rig, encoders, started: 2);
         rig.Play(10);
 
         AudioListener.Delivery packet;
