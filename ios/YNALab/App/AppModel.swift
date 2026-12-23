@@ -8,7 +8,7 @@ import SwiftData
 final class AppModel {
     static let shared = AppModel()
 
-    private var store: Storage.Opened
+    @ObservationIgnored private var store: Storage.Opened
     let router: Router
     let banners: Banners
     let notifications: PhoneNotifications
@@ -34,7 +34,8 @@ final class AppModel {
     var pairingLink: PairingLink?
 
     private init() {
-        store = Storage.open()
+        let opened = Storage.open()
+        store = opened
         router = Router()
         banners = Banners()
         notifications = PhoneNotifications()
@@ -48,8 +49,8 @@ final class AppModel {
         pc = PCModel(connection: connection, events: events, banners: banners)
         music = MusicModel(connection: connection, events: events, sound: sound, banners: banners)
         photos = PhotosModel(banners: banners, sound: sound)
-        agenda = AgendaStore(store: store.container, router: router, banners: banners, notifications: notifications)
-        alarms = AlarmService(store: store.container, router: router, banners: banners, ringer: Self.ringer(), isWaiting: store.isWaiting)
+        agenda = AgendaStore(store: opened.container, router: router, banners: banners, notifications: notifications)
+        alarms = AlarmService(store: opened.container, router: router, banners: banners, ringer: Self.ringer(), isWaiting: opened.isWaiting)
         call = CallCenter()
         updates = Updates()
         call.app = self
