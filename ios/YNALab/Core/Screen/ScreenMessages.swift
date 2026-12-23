@@ -68,6 +68,8 @@ struct Outbox {
     private(set) var waiting: [ScreenInput] = []
 
     mutating func add(_ input: ScreenInput) {
+        // One is enough: when the network stands still they would pile up.
+        if case .ping = input, waiting.contains(where: { if case .ping = $0 { true } else { false } }) { return }
         if let last = waiting.lastIndex(where: { !$0.isHousekeeping }) {
             switch (waiting[last], input) {
             case (.move, .move):

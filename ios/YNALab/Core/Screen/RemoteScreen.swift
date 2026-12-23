@@ -57,10 +57,15 @@ final class RemoteScreen {
     @ObservationIgnored private var askedAt = Date.distantPast
     @ObservationIgnored private var shown = 0
     @ObservationIgnored private var delays: [Double] = []
+    @ObservationIgnored private var usedAt = Date.distantPast
+    @ObservationIgnored private var waker: Task<Void, Never>?
 
     init(connection: Connection) {
         self.connection = connection
-        hand.send = { [weak self] in self?.send($0) }
+        hand.send = { [weak self] in
+            self?.send($0)
+            self?.stayAwake()
+        }
     }
 
     // MARK: Life
@@ -93,6 +98,8 @@ final class RemoteScreen {
         hand.listen(false)
         loop?.cancel()
         loop = nil
+        waker?.cancel()
+        waker = nil
         guard let socket else { return }
         self.socket = nil
         let last = outbox.waiting.filter { !$0.isHousekeeping }
@@ -118,7 +125,8 @@ final class RemoteScreen {
     /// One connection, until it ends. True when the PC had answered.
     private func watch(_ screen: Int) async -> Bool {
         let query = [URLQueryItem(name: "screen", value: String(screen)), URLQueryItem(name: "codec", value: wantsPictures ? "jpeg" : "h264")]
-        guard let request = connection.client.socket("/ws/video", query) else { return false }
+        guard var request = connection.client.socket("/ws/video", query) else { return false }
+        request.networkServiceType = .responsiveData
         let socket = BridgeSocket(request, maximumMessageSize: 8 << 20, pingEvery: 3)
         self.socket = socket
         outbox = Outbox()
@@ -130,7 +138,7 @@ final class RemoteScreen {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
-                self.send(.ping(Date().timeIntervalSinceReferenceDate * 1000))
+                self.ping()
             }
         }
         var didWork = false
@@ -213,6 +221,22 @@ final class RemoteScreen {
     }
 
     // MARK: To the PC
+
+    private func ping() { send(.ping(Date().timeIntervalSinceReferenceDate * 1000)) }
+
+    /// The radio of the phone rests after a tenth of a second of silence, and what arrives then waits for it: measured on
+    /// the mobile network, twice as long. While the user is at it, and a little after, small messages keep it awake.
+    private func stayAwake() {
+        usedAt = Date()
+        guard waker == nil else { return }
+        waker = Task { [weak self] in
+            while let self, !Task.isCancelled, Date().timeIntervalSince(self.usedAt) < 2 {
+                self.ping()
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+            if !Task.isCancelled { self?.waker = nil }
+        }
+    }
 
     /// One message at a time: while the network takes one, the positions of the pointer that follow become a single one.
     private func send(_ input: ScreenInput) {

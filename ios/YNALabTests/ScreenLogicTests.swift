@@ -142,6 +142,17 @@ final class ScreenLogicTests: XCTestCase {
         XCTAssertEqual(box.next(), .move(x: 0.2, y: 0))
     }
 
+    func testPingsDoNotPileUp() {
+        var box = Outbox()
+        box.add(.ping(1))
+        box.add(.move(x: 0.1, y: 0))
+        box.add(.ping(2))
+        XCTAssertEqual(box.waiting, [.ping(1), .move(x: 0.1, y: 0)])
+        _ = box.next()
+        box.add(.ping(3))
+        XCTAssertEqual(box.waiting, [.move(x: 0.1, y: 0), .ping(3)])
+    }
+
     func testPointerShapes() throws {
         func shape(_ hotX: Int, _ hotY: Int, _ isSolid: (Int, Int) -> Bool) throws -> PointerShape {
             var pixels = Data()
