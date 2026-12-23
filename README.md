@@ -80,7 +80,7 @@ flowchart LR
 - **PC bridge** (`bridge/`): a windowless .NET program that starts with Windows. It only accepts the home network and Tailscale, and only phones paired with a one-time code.
 - **The app finds the PC by itself**: the home network, the iPhone's hotspot or Tailscale, whichever is fastest at that moment.
 - **Claude Code** runs on the PC with your Claude subscription.
-  - **Without asking** it can read and search files, take screenshots and, in the morning briefing only, search the web. Claude Code's own rules also let through read-only commands (such as `ls`), a set of documentation websites, its own notes, and whatever you already allowed in its settings on the PC.
+  - **Without asking** it can read and search files, take screenshots and, in the morning briefing only, search the web. Claude Code's own rules also let through read-only commands (such as `ls`), a set of documentation websites, its own notes and temporary folder, and whatever you already allowed in its settings on the PC.
   - **Clicks, keys, typing, scrolling, any other command and file changes wait for your spoken yes.** The question is short ("Can I type some text?"); the phone's screen shows the request in full: the point to click, the whole text or command, the file and its new content.
   - The answer must be all yes ("yes", "yes, go ahead"). After a question or an unclear answer the app asks once more, then it means no; so does no answer within 2 minutes.
     What could do real damage needs the button on the screen: a spoken yes is not enough.

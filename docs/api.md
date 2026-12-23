@@ -219,7 +219,7 @@ Bridge → phone:
 - One run at a time on the whole PC: another `user_message` during a run gets `busy`. After `done` or `stop`, while Claude is still closing, one `user_message` is kept and starts by itself.
 - `isError`: the `assistant_text` before it says in Italian what went wrong.
 - `permission_request`: show the `summary` and ask yes or no. No answer within 120 s, or a dropped connection, means no.
-- No permission needed: reading and searching files, the screenshots of a call, web search in the briefing, and what Claude Code itself lets through (read-only commands, documentation websites, its own notes, rules in its settings on the PC). Everything else goes through `permission_request`.
+- No permission needed: reading and searching files, the screenshots of a call, web search in the briefing, and what Claude Code itself lets through (read-only commands, documentation websites, its own notes and temporary folder, rules in its settings on the PC). Everything else goes through `permission_request`.
 - The `summary` of a `permission_request` is never shortened. Tools without a sentence of their own (`Write`, `Edit`, `WebFetch`…) list every input field, one per line: `Write\nfile_path: C:\a.txt\ncontent: …`.
 
 ## Media (Windows media controls: Spotify app or Spotify in a browser)
