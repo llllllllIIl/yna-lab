@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class AlarmTests: XCTestCase {
+final class AlarmTests: AppTestCase {
     override func setUp() { continueAfterFailure = false }
 
     func testNewAlarmAndDelete() {

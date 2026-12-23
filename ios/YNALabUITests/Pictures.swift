@@ -41,4 +41,27 @@ extension XCTestCase {
             try? shot.pngRepresentation.write(to: URL(filePath: folder).appending(path: "\(name).png"))
         }
     }
+
+    /// A touch while the page is still coming in is lost: then once more.
+    @MainActor
+    func tap(_ key: XCUIElement, until result: XCUIElement) {
+        for _ in 0..<3 where !result.exists {
+            if key.isHittable { key.tap() }
+            _ = result.waitForExistence(timeout: 4)
+        }
+        XCTAssertTrue(result.exists)
+    }
+}
+
+/// When something is wrong, what was on the screen at that moment is kept.
+class AppTestCase: XCTestCase {
+    override func record(_ issue: XCTIssue) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                picture("failed-" + name.filter { $0.isLetter || $0.isNumber })
+                print(XCUIApplication().debugDescription)
+            }
+        }
+        super.record(issue)
+    }
 }

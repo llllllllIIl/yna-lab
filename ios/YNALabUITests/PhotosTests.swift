@@ -1,7 +1,7 @@
 import XCTest
 
 /// Real fingers on the cards, with the invented library.
-final class PhotosTests: XCTestCase {
+final class PhotosTests: AppTestCase {
     private var app: XCUIApplication!
 
     override func setUp() { continueAfterFailure = false }

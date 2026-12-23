@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class MusicUITests: XCTestCase {
+final class MusicUITests: AppTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func wait(_ element: XCUIElement, _ condition: String, _ note: String = "") {

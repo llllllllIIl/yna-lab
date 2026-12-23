@@ -1,7 +1,7 @@
 import XCTest
 
 /// Real fingers on the remote screen; what they did is read back from the pretend PC.
-final class PCGestureTests: XCTestCase {
+final class PCGestureTests: AppTestCase {
     private struct Input: Decodable, Equatable {
         let screen: Int
         let type: String

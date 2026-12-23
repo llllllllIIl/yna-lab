@@ -111,13 +111,15 @@ final class AlarmServiceTests: XCTestCase {
         ringer = PretendRinger(isAllowed: true)
     }
 
-    private func service(_ entries: [AlarmEntry] = []) throws -> AlarmService {
+    private func service(_ entries: [AlarmEntry] = []) async throws -> AlarmService {
         entries.forEach(container.mainContext.insert)
         try container.mainContext.save()
         router = Router()
         banners = Banners()
         let service = AlarmService(store: container, router: router, banners: banners, ringer: ringer, defaults: defaults)
         service.start()
+        // The first one schedules everything again, under other names.
+        await service.check()
         return service
     }
 
@@ -148,7 +150,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testSavingChangingAndDeleting() async throws {
-        let service = try service()
+        let service = try await service()
         var alarm = try await service.put(AlarmSpec(hour: 7, minute: 30, weekdays: [2, 3], label: "Lavoro"))
         XCTAssertEqual(ringer.rings.values.map(\.when), [.clock(hour: 7, minute: 30, weekdays: [2, 3])])
         XCTAssertNotNil(alarm.scheduledFor)
@@ -165,7 +167,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testARefusalNeverCostsAWorkingAlarm() async throws {
-        let service = try service()
+        let service = try await service()
         var alarm = try await service.put(AlarmSpec(hour: 7, minute: 30))
         ringer.accepts = false
         alarm.hour = 9
@@ -179,7 +181,7 @@ final class AlarmServiceTests: XCTestCase {
 
     func testWithoutPermissionItWaits() async throws {
         ringer.isAllowed = false
-        let service = try service()
+        let service = try await service()
         try await service.put(AlarmSpec(hour: 7, minute: 30))
         XCTAssertTrue(service.isRefused)
         XCTAssertNil(service.next(after: Date()))
@@ -192,7 +194,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testAChangeWithoutPermissionWaitsToo() async throws {
-        let service = try service()
+        let service = try await service()
         var alarm = try await service.put(AlarmSpec(hour: 7, minute: 30))
         ringer.isAllowed = false
         alarm.hour = 9
@@ -205,7 +207,7 @@ final class AlarmServiceTests: XCTestCase {
     func testAnAlarmOfVersionOneIsScheduledAgain() async throws {
         let old = AlarmEntry(hour: 7, minute: 30, weekdays: [2])
         try await ringer.schedule(AlarmRing(id: old.id, alarm: old.id, when: .clock(hour: 7, minute: 30, weekdays: [2]), title: "", sound: "", isCall: true, snoozeMinutes: 9))
-        let service = try service([old])
+        let service = try await service([old])
         await service.check()
         XCTAssertEqual(ringer.rings.count, 1)
         XCTAssertNil(ringer.rings[old.id])
@@ -217,7 +219,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testManyTouchesInARow() async throws {
-        let service = try service()
+        let service = try await service()
         let alarm = try await service.put(AlarmSpec(hour: 7, minute: 30))
         async let first: Void = service.setEnabled(alarm.id, false)
         async let second: Void = service.setEnabled(alarm.id, true)
@@ -228,7 +230,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testRingingOpensThePageAndTheAnswerTheCall() async throws {
-        let service = try service()
+        let service = try await service()
         let alarm = try await service.put(AlarmSpec(hour: 7, minute: 30, label: "Lavoro"))
         var calls: [CallKind] = []
         router.startCall = { calls.append($0) }
@@ -243,7 +245,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testStoppedFromTheLockScreen() async throws {
-        let service = try service()
+        let service = try await service()
         let alarm = try await service.put(AlarmSpec(hour: 7, minute: 30))
         service.becameActive()
         ringer.ring(alarm.nameInSystem)
@@ -255,7 +257,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testCallsBackLater() async throws {
-        let service = try service()
+        let service = try await service()
         // Not in the next minutes, whatever the time of this test.
         var alarm = AlarmSpec(hour: (Calendar.current.component(.hour, from: Date()) + 12) % 24, minute: 30)
         alarm.snoozeMinutes = 5
@@ -274,7 +276,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testAnsweredOnTheLockScreen() async throws {
-        let service = try service()
+        let service = try await service()
         var calls: [CallKind] = []
         router.startCall = { calls.append($0) }
         AnsweredAlarm.write(Date().addingTimeInterval(-3600), in: defaults)
@@ -287,7 +289,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testThePlainAlarm() async throws {
-        let service = try service()
+        let service = try await service()
         try await service.put(AlarmSpec(hour: 7, minute: 30, label: "Lavoro"))
         XCTAssertEqual(ringer.rings.values.map(\.title), ["Claude ti chiama"])
         service.setCall(false)
@@ -297,7 +299,7 @@ final class AlarmServiceTests: XCTestCase {
     }
 
     func testClaude() async throws {
-        let service = try service()
+        let service = try await service()
         let id = try await service.perform("alarm_add", ["hour": 6, "minute": 45, "weekdays": [2, 2, 4], "label": "Treno"])["id"]
         XCTAssertEqual(service.alarms.map(\.weekdays), [[2, 4]])
         let list = try await service.perform("alarms_list", [:])["alarms"]?.array

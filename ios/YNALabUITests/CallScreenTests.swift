@@ -1,7 +1,7 @@
 import XCTest
 
 /// The call used with the fingers, on the sample moments of `CallSamples`.
-final class CallScreenTests: XCTestCase {
+final class CallScreenTests: AppTestCase {
     @MainActor
     private func key(_ app: XCUIApplication, _ name: String) -> XCUIElement { app.buttons[name].firstMatch }
 

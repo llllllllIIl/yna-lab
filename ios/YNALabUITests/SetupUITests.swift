@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class SetupUITests: XCTestCase {
+final class SetupUITests: AppTestCase {
     override func setUp() { continueAfterFailure = false }
 
     /// A phone that never met a PC.

@@ -1,6 +1,6 @@
 import XCTest
 
-final class TabTests: XCTestCase {
+final class TabTests: AppTestCase {
     @MainActor
     func testEverySectionOpens() {
         let app = launchDemo()

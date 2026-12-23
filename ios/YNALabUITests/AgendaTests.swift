@@ -1,7 +1,7 @@
 import XCTest
 
 @MainActor
-final class AgendaTests: XCTestCase {
+final class AgendaTests: AppTestCase {
     override func setUp() { continueAfterFailure = false }
 
     func testAddWithPlainWordsAndUndoADelete() {
@@ -56,8 +56,7 @@ final class AgendaTests: XCTestCase {
         let app = launchDemo(open: "agenda", step: "repeated")
         let title = app.descendants(matching: .any)["event-title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 10))
-        app.buttons["save-event"].tap()
-        XCTAssertTrue(app.buttons["Solo questo"].waitForExistence(timeout: 5))
+        tap(app.buttons["save-event"], until: app.buttons["Solo questo"])
         picture("agenda-which")
         app.buttons["Solo questo"].tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 5))

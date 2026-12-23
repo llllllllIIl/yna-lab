@@ -1,7 +1,7 @@
 import XCTest
 
 /// Claude's page with the fingers, against the pretend PC.
-final class ClaudeTests: XCTestCase {
+final class ClaudeTests: AppTestCase {
     private let rendering = "claude/chat/00000000-0000-4000-8000-000000000000"
     private let texts = "claude/chat/00000000-0000-4000-8000-000000000002"
     private let holidays = "claude/chat/00000000-0000-4000-8000-000000000003"

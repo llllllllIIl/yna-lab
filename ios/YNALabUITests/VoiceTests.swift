@@ -1,7 +1,7 @@
 import XCTest
 
 /// Whole calls with the pretend PC: the user's words come from `-step say:…`, what counts is what the PC receives.
-final class VoiceTests: XCTestCase {
+final class VoiceTests: AppTestCase {
     private let pc = URL(string: "http://127.0.0.1:8765")!
 
     override func setUp() async throws {
