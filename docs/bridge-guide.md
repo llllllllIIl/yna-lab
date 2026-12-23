@@ -41,11 +41,14 @@ The script:
 Install **Tailscale** (free) on the PC and the iPhone, sign in with the same account on both, and in the app
 use the PC's Tailscale name instead of the home IP. No port is opened to the internet.
 
+Tailscale also encrypts the connection. With the home IP it is not encrypted: somebody on the same Wi-Fi could read it
+and use the PC. On a network you share with people you do not trust, use the Tailscale name at home too.
+
 ## Good to know
 
 - The PC must be on with your user signed in (a locked screen is fine).
-- From the phone Claude can read files on its own; anything else (commands, edits, clicks, shutdown) asks
-  **Allow / Deny** on the phone. No answer within 2 minutes means "Deny".
+- During a call Claude can read files and look at the screen on its own; commands, edits and clicks wait for
+  your spoken **yes** (the few exceptions are in the [README](../README.md#how-it-works)). No answer within 2 minutes means no.
 - New chats work in the folder `C:\Users\<you>\AssistenteiPhone`.
 - Streamed music is the whole PC's audio, 2–4 seconds behind. The equalizer only changes what the phone plays.
 - During Spotify ads the bridge mutes Spotify and unmutes it afterwards (can be turned off in the app).

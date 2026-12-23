@@ -28,8 +28,9 @@ public sealed class WindowsVolumeController : IVolumeController
     /// The media app id (e.g. "Spotify.exe", "SpotifyAB.SpotifyMusic_…!Spotify", "Chrome", "MSEdge")
     /// is matched against the process name of each audio session.
     /// </summary>
-    public void SetAppMuted(string appId, bool muted)
+    public bool SetAppMuted(string appId, bool muted)
     {
+        var found = false;
         using var device = Speakers();
         var sessions = device.AudioSessionManager.Sessions;
         for (var i = 0; i < sessions.Count; i++)
@@ -45,8 +46,11 @@ public sealed class WindowsVolumeController : IVolumeController
             {
                 continue;
             }
-            if (AppMatches(appId, name)) session.SimpleAudioVolume.Mute = muted;
+            if (!AppMatches(appId, name)) continue;
+            session.SimpleAudioVolume.Mute = muted;
+            found = true;
         }
+        return found;
     }
 
     public static bool AppMatches(string appId, string processName) =>

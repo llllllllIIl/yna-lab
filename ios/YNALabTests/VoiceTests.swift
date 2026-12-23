@@ -22,6 +22,14 @@ final class VoiceConsentTests: XCTestCase {
         }
     }
 
+    /// Speech recognition may miss the question mark, and a yes inside a sentence is not a yes.
+    func testQuestionsAndSentencesAllowNothing() {
+        for text in ["Sei sicuro?", "sei sicuro", "Sicuro?", "sicuro", "Ok?", "Perché no?", "Cosa si apre?", "cosa si apre", "si apre anche la posta",
+                     "ok ma prima dimmi cosa fai", "vai a vedere il meteo", "sì però no"] {
+            XCTAssertNil(VoiceConsent.parse(text), text)
+        }
+    }
+
     func testOnlyAPlainNoCountsEarly() {
         XCTAssertTrue(VoiceConsent.isPlainNo("no"))
         XCTAssertTrue(VoiceConsent.isPlainNo("eh aspetta"))

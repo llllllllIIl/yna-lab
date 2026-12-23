@@ -42,6 +42,14 @@ public class ClaudeLocatorTests : IDisposable
     }
 
     [Fact]
+    public void A_configured_path_is_never_replaced_by_another_one()
+    {
+        var exe = Touch("bin", "claude.exe");
+        Assert.Equal(exe, ClaudeLocator.Find(exe, "", _root, _root)!.Value.Exe);
+        Assert.Null(ClaudeLocator.Find(Path.Combine(_root, "altrove", "claude.exe"), Path.Combine(_root, "bin"), _root, _root));
+    }
+
+    [Fact]
     public void Returns_null_when_nothing_is_installed() =>
         Assert.Null(ClaudeLocator.Find("claude", Path.Combine(_root, "bin"), Path.Combine(_root, "home"), Path.Combine(_root, "appdata")));
 }

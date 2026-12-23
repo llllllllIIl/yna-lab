@@ -29,7 +29,7 @@ Store the token in the iPhone Keychain. It does not expire. Never send it to a P
 | `GET /status` | — | `{"hostname":"…","cpu":25.5,"ram":82,"gpu":2.3,"streaming":false,"shutdownAt":null}` (`gpu` may be `null`; `shutdownAt` is ISO-8601 while a shutdown is scheduled) |
 | `POST /actions/lock` | — | `204` |
 | `POST /actions/sleep` | — | `202`: the PC goes to sleep a moment after the answer |
-| `POST /actions/shutdown` | `{"delayMinutes":5}` (0–120) | `204` · `400` out of range |
+| `POST /actions/shutdown` | `{"delayMinutes":5}` (0–120) | `204`, in place of the one already scheduled · `400` out of range or without the minutes · `500` with a sentence when Windows refuses |
 | `POST /actions/cancel-shutdown` | — | `204` |
 
 Latency is measured by the phone (round trip of `/health`).
@@ -58,7 +58,7 @@ The bridge follows the session files that Claude Code writes on this PC (desktop
  "images":[{"id":"12","width":1600,"height":1000,"caption":"Versione 1"}]}
 ```
 
-`role` is `user`, `claude` or `note` (sent by another chat). `work` is present on the message that ends a long turn.
+`role` is `user`, `claude` or `note` (sent by another chat; a reply of the user sent as a note is `user`). `work` is present on the message that ends a long turn.
 
 | Route | Answer |
 |---|---|
@@ -144,11 +144,13 @@ Phone → bridge:
 Bridge → phone (each with `seq`):
 
 ```json
-{"type":"ready","seq":1,"resumed":false,"running":false,"approvals":[]}
-{"type":"heard","seq":2,"id":"<id of the say>"}
+{"type":"ready","seq":1,"resumed":false,"running":false,"starting":true,"approvals":[]}
+{"type":"started","seq":2}
+{"type":"heard","seq":3,"id":"<id of the say>"}
 {"type":"activity","seq":3,"kind":"chats","text":"Leggo le tue chat"}
 {"type":"sentence","seq":4,"id":"s7","text":"Rendering ha finito tre versioni della cucina."}
 {"type":"audio","seq":5,"id":"s7","rate":24000}
+{"type":"no_audio","seq":5,"id":"s7"}
 {"type":"permission_request","seq":6,"id":"p2","sentence":"s8","question":"Chiudo Discord, Steam ed Edge?","details":"Stop-Process …","risk":"high","expiresAt":"2026-12-22T09:43:00Z"}
 {"type":"permission_resolved","seq":7,"id":"p2","outcome":"allowed"}
 {"type":"phone_request","seq":8,"id":"r3","op":"alarm_add","args":{"hour":7,"minute":30,"weekdays":[2,3,4,5,6],"label":"Sveglia"},"expiresAt":"…"}
@@ -157,8 +159,9 @@ Bridge → phone (each with `seq`):
 {"type":"ended","seq":11,"text":"…"}
 ```
 
+- `ready.starting`: Claude is still being started on the PC (3 to 12 seconds, more if the PC is busy); `started` follows. A `say` can be sent already: it is answered as soon as Claude is there. If Claude cannot start, the `turn_end` of the first `say` tells why.
 - `heard`: the `say` arrived; the phone sends it again until then, the bridge ignores repetitions.
-- `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono). Sentences keep their order; the sounds too.
+- `sentence`: show it and say it. With a PC voice its sound follows as an `audio` message and one **binary** message with the samples (16-bit little-endian, mono). Sentences keep their order; the sounds too. `no_audio` instead of `audio`: the voice of the PC failed, the phone says that sentence with its own.
 - `activity.kind`: `screen`, `phone`, `chats`, `web`, `files`, `command`, `agenda`, `other`.
 - `permission_request`: `question` is written to be read aloud. `risk` is decided by the bridge: `high` needs the button, a spoken yes is not enough. No answer before `expiresAt` means no. With a PC voice the sound of the question arrives as an `audio` message whose `id` is the one in `sentence`.
 - `turn_end.outcome`: `done`, `interrupted` or `error`; `error` is `login`, `limit`, `network`, `missing` or `unknown`, with a sentence for the user in `text`.
@@ -213,9 +216,11 @@ Bridge → phone:
 {"type":"busy"}
 ```
 
-- One run at a time on the whole PC: another `user_message` during a run gets `busy`.
-- `permission_request`: show Allow/Deny. No answer within 120 s, or a dropped connection, means Deny.
-- Reading and searching files needs no permission; everything else goes through `permission_request`.
+- One run at a time on the whole PC: another `user_message` during a run gets `busy`. After `done` or `stop`, while Claude is still closing, one `user_message` is kept and starts by itself.
+- `isError`: the `assistant_text` before it says in Italian what went wrong.
+- `permission_request`: show the `summary` and ask yes or no. No answer within 120 s, or a dropped connection, means no.
+- No permission needed: reading and searching files, the screenshots of a call, web search in the briefing, and what Claude Code itself lets through (read-only commands, documentation websites, its own notes, rules in its settings on the PC). Everything else goes through `permission_request`.
+- The `summary` of a `permission_request` is never shortened. Tools without a sentence of their own (`Write`, `Edit`, `WebFetch`…) list every input field, one per line: `Write\nfile_path: C:\a.txt\ncontent: …`.
 
 ## Media (Windows media controls: Spotify app or Spotify in a browser)
 
@@ -230,6 +235,8 @@ Bridge → phone:
 | `POST /volume` | `{"percent":40}` (0–100) | `204` · `400` |
 | `GET /settings` | — | `{"adMute":true}` |
 | `POST /settings` | `{"adMute":false}` | `{"adMute":false}` |
+
+`hasArtwork` true with `artworkId` null: the song has just changed and its cover is on its way (at most 2 seconds). Keep the old one until the new id arrives.
 
 With `adMute` on, the bridge mutes the app playing a Spotify ad and unmutes it afterwards. Nothing is skipped or reloaded.
 
@@ -277,7 +284,7 @@ The PC can speak Claude's sentences in a call with its own voices. They are one 
 
 | Route | Response |
 |---|---|
-| `POST /diagnostics/phone` | the app's own log (JSON lines, at most 2 MB, `Content-Encoding: gzip` accepted) → `204` · `413`. It stays on this PC, in the bridge's log folder |
+| `POST /diagnostics/phone` | the app's own log (JSON lines, at most 2 MB, `Content-Encoding: gzip` accepted) → `204` · `413` · `400` damaged gzip. It stays on this PC, in the bridge's log folder |
 
 ## PC screen
 
@@ -360,5 +367,5 @@ Phone → bridge, text:
 ## Voice calls of app 1.0 (the new app uses `/ws/call`)
 
 - Same `/ws/chat`, with `"mode":"call-pc"` or `"mode":"call-phone"` in `user_message`.
-- **call-pc:** short spoken answers; Claude looks at the PC screen on its own and asks permission to click, type, press keys or scroll. The `permission_request` summary says exactly what (e.g. `Clic sinistro a 640,360 sullo schermo 1`); the app reads it aloud and turns the spoken yes/no into `permission_response`.
+- **call-pc:** short spoken answers; Claude looks at the PC screen on its own and asks permission to click, type, press keys or scroll. The `permission_request` summary says exactly what (e.g. `Clic sinistro a 640,360 sullo schermo 1`); the app shows it, asks a short question aloud and turns the spoken yes/no into `permission_response`.
 - **call-phone:** Claude sees the latest iPhone picture and guides by voice. The app sends pictures of the iPhone's screen or camera with `POST /phone/frame?source=screen|camera` (`Content-Type: image/jpeg`, max 2 MB, `Authorization` header): `204` · `413` too large · `415` not JPEG. About 1 picture per second, ~800 px wide.
