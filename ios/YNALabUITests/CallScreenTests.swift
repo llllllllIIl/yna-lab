@@ -18,7 +18,7 @@ final class CallScreenTests: XCTestCase {
         let app = openCall("listening")
         key(app, "Spegni il microfono").tap()
         XCTAssertTrue(key(app, "Riattiva il microfono").waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Microfono spento"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Microfono spento'")).firstMatch.waitForExistence(timeout: 3))
         picture("call-test-muted")
 
         key(app, "Riduci la chiamata").tap()
