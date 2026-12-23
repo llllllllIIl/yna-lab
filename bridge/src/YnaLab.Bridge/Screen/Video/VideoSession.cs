@@ -175,10 +175,12 @@ public sealed class VideoSession(WebSocket socket, int screen, string codec, Rat
                 else if (tools.Screens.List().FirstOrDefault(s => s.Index == screen) is not { } monitor) Enter("missing");
                 else
                 {
-                    var before = _number;
+                    var (before, codec) = (_number, _codec);
                     Show(monitor, ct);
                     if (_number != before) failures = 0;
-                    continue;
+                    if (_number != before || _codec != codec) continue;
+                    // Gone before the first picture: the same as one that does not start.
+                    if (++failures >= FailuresBeforeJpeg && _codec != VideoFormat.Jpeg) UseJpeg("it stops at once");
                 }
             }
             catch (NotSupportedException e) when (_codec != VideoFormat.Jpeg)

@@ -5,8 +5,13 @@ public sealed class RateController(int startBps, int maxBps, double linkBps, int
 {
     public const int MinBps = 600_000;
     private const int Large = 20_000;
+    /// <summary>For how long the quickest answer counts as the length of the way: a queue empties much sooner.</summary>
+    private const double Memory = 12_000;
+    private const int Enough = 4;
     private readonly Queue<(double At, int Bytes)> _acked = new();
     private readonly Queue<(double At, double Rtt)> _recent = new();
+    /// <summary>The quickest answers of the last seconds, each quicker than those after it.</summary>
+    private readonly LinkedList<(double At, double Rtt)> _quickest = new();
     private double _minRtt = double.MaxValue, _queue, _lastUp, _lastDown = double.MinValue, _calmSince = double.NaN;
     private long _window;
 
@@ -32,11 +37,15 @@ public sealed class RateController(int startBps, int maxBps, double linkBps, int
             LinkBps = LinkBps * 0.6 + Math.Clamp(bytes * 8000.0 / Math.Max(1, rttMs - _minRtt), MinBps, 200_000_000) * 0.4;
         if (key) return false;
 
-        _minRtt = _minRtt == double.MaxValue ? rttMs : Math.Min(rttMs, _minRtt + 0.02); // slowly forgets, for changed routes
+        while (_quickest.Last is { } last && last.Value.Rtt >= rttMs) _quickest.RemoveLast();
+        _quickest.AddLast((nowMs, rttMs));
+        while (nowMs - _quickest.First!.Value.At > Memory) _quickest.RemoveFirst();
+        _minRtt = _quickest.First.Value.Rtt;
         // On the mobile network single answers are often late, with nothing in the way. A queue delays all of them, the quickest too.
         _recent.Enqueue((nowMs, rttMs));
-        while (nowMs - _recent.Peek().At > 500) _recent.Dequeue();
-        _queue = _recent.Count < 4 ? 0 : _recent.Min(r => r.Rtt) - _minRtt;
+        // With a full network few come back, so the last ones always count.
+        while (_recent.Count > Enough && nowMs - _recent.Peek().At > 500) _recent.Dequeue();
+        _queue = _recent.Count < Enough ? 0 : _recent.Min(r => r.Rtt) - _minRtt;
         // What got through in the last second.
         var delivered = _window * 8000.0 / Math.Max(300, nowMs - _acked.Peek().At);
         if (_queue > 60 && nowMs - _lastDown > 1000)
