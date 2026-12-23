@@ -26,6 +26,20 @@ public class PermissionTests
         Assert.Equal(new PermissionRequest(seen!.Id, "Bash", "shutdown /s /t 300"), seen);
     }
 
+    [Theory]
+    [InlineData("Write", """{"file_path":"C:\\a.txt","content":"uno\ndue"}""", "Write\nfile_path: C:\\a.txt\ncontent: uno\ndue")]
+    [InlineData("WebFetch", """{"url":"https://example.com/a"}""", "WebFetch\nurl: https://example.com/a")]
+    public async Task Phone_sees_every_field_before_answering(string tool, string input, string expected)
+    {
+        var broker = new PermissionBroker(TimeProvider.System);
+        PermissionRequest? seen = null;
+        using var _ = broker.Attach(req => { seen = req; broker.Resolve(req.Id, false); return Task.CompletedTask; });
+
+        await ApprovalTool.Approve(tool, JsonDocument.Parse(input).RootElement, null, broker, CancellationToken.None);
+
+        Assert.Equal(expected, seen!.Summary);
+    }
+
     [Fact]
     public async Task Deny_returns_italian_message()
     {
