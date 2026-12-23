@@ -25,6 +25,10 @@ final class AppModel {
     let agenda: AgendaStore
     let alarms: AlarmService
     let call: CallCenter
+    let updates: Updates
+
+    /// The PC did not answer for a while.
+    @ObservationIgnored private var wasAway = false
 
     /// A pairing link opened from the camera, waiting for the user's confirmation.
     var pairingLink: PairingLink?
@@ -47,9 +51,11 @@ final class AppModel {
         agenda = AgendaStore(store: store, router: router, banners: banners, notifications: notifications)
         alarms = AlarmService(store: store, router: router, banners: banners, ringer: Self.ringer())
         call = CallCenter()
+        updates = Updates()
         call.app = self
         dictation.problem = { [weak self] in self?.banners.problem($0, $1) }
         router.startCall = { [weak self] in self?.call.start($0) }
+        connection.onChange { [weak self] in self?.tell($0) }
         inbox.isCovered = { [weak self] in self.map { $0.call.isActive && $0.call.isExpanded } ?? false }
     }
 
@@ -80,6 +86,7 @@ final class AppModel {
         alarms.becameActive()
         photos.becameActive()
         music.becameActive()
+        Task { await updates.lookNowAndThen() }
     }
 
     func wentToBackground() {
@@ -87,6 +94,24 @@ final class AppModel {
         events.run(isBusyInBackground)
         alarms.wentToBackground()
         inbox.scheduleRefresh()
+    }
+
+    /// The pages say by themselves that the PC is away. A banner only when the user is waiting for it.
+    private func tell(_ state: Connection.State) {
+        let name = connection.pcName ?? "PC"
+        switch state {
+        case .online:
+            guard wasAway, !call.isActive else { break }
+            banners.show("\(name) è tornato", connection.latencyMs.map { "Risponde in \($0) ms" }, glyph: .pc)
+        case .offline where music.isListening:
+            banners.show(Banners.Banner(title: "Riconnetto…", detail: "\(name) non risponde", glyph: .refresh))
+        default: break
+        }
+        wasAway = switch state {
+        case .offline: true
+        case .online, .unpaired: false
+        default: wasAway
+        }
     }
 
     func open(_ url: URL) {

@@ -177,7 +177,8 @@ struct BridgeClient: Sendable {
         guard let http = response as? HTTPURLResponse else { throw BridgeError.offline }
         switch http.statusCode {
         case 200..<300: return data
-        case 401 where authorized: throw BridgeError.unauthorized
+        case 401: throw authorized ? BridgeError.unauthorized : .wrongCode
+        case 429 where !authorized: throw BridgeError.refused("Troppi codici sbagliati. Riprova tra 5 minuti.")
         case 400..<500:
             struct Refusal: Decodable { let error: String? }
             if let text = (try? JSONDecoder().decode(Refusal.self, from: data))?.error { throw BridgeError.refused(text) }

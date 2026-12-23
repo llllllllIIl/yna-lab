@@ -39,7 +39,9 @@ final class AgendaStore {
                                 showsInFront: true) { [weak self] in await self?.answered($0) }
     }
 
+    /// Also from a shortcut, before there is a window.
     func start() {
+        guard watchers.isEmpty else { return }
         load()
         for name in [UIApplication.significantTimeChangeNotification, .NSSystemTimeZoneDidChange] {
             watchers.append(Task { [weak self] in
@@ -140,12 +142,14 @@ final class AgendaStore {
         }
     }
 
-    func add(_ quick: QuickEntry) {
+    @discardableResult
+    func add(_ quick: QuickEntry) -> Bool {
         var entry = AgendaEntry(title: quick.title, start: quick.start, end: quick.end)
         entry.plan = AgendaPlan(allDay: quick.allDay, reminders: quick.reminder.map { [$0] } ?? [], recurrence: quick.recurrence)
-        guard attempt({ try put(entry) }) else { return }
+        guard attempt({ try put(entry) }) else { return false }
         Haptics.success()
         if quick.reminder != nil { askForReminders() }
+        return true
     }
 
     func setDone(_ event: AgendaEvent, _ done: Bool) {

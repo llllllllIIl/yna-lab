@@ -46,6 +46,8 @@ final class Connection {
     @ObservationIgnored private var loop: Task<Void, Never>?
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var learned = false
+    /// The network may be another one: a faster address is looked for once.
+    @ObservationIgnored private var looksForFaster = true
     @ObservationIgnored private var inFront = true
     @ObservationIgnored private var keepAlive = false
     @ObservationIgnored private var pathMonitor: NWPathMonitor?
@@ -117,6 +119,7 @@ final class Connection {
 
     func becameActive() {
         inFront = true
+        looksForFaster = true
         kick()
     }
 
@@ -162,6 +165,7 @@ final class Connection {
         pathChange = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
+            self?.looksForFaster = true
             self?.kick()
         }
     }
@@ -173,15 +177,11 @@ final class Connection {
         if let current, let health = await probe(current), isMyPC(health) {
             latencyMs = Int((ContinuousClock.now - started) / .milliseconds(1))
             await found(current, health)
+            await goFaster()
             return inFront ? .seconds(10) : .seconds(30)
         }
         guard !Task.isCancelled else { return .seconds(1) }
-        let list = PCAddress.ranked(addresses)
-        let id = pcID, probe = self.probe
-        let winner = await AddressRace.run(list) { address in
-            guard let health = await probe(address), Self.matches(health, id: id) else { return nil }
-            return health
-        }
+        let winner = await race(PCAddress.ranked(addresses), id: pcID)
         guard !Task.isCancelled else { return .seconds(1) }
         if let winner {
             latencyMs = nil
@@ -198,6 +198,22 @@ final class Connection {
             }
         }
         return .seconds([1, 2, 4, 8, 15, 30][min(failures, 6) - 1])
+    }
+
+    private func race(_ list: [PCAddress], id: String?) async -> (address: PCAddress, health: HealthInfo)? {
+        let probe = self.probe
+        return await AddressRace.run(list) { address in
+            guard let health = await probe(address), Self.matches(health, id: id) else { return nil }
+            return health
+        }
+    }
+
+    private func goFaster() async {
+        guard looksForFaster, state == .online, let current else { return }
+        looksForFaster = false
+        guard let winner = await race(PCAddress.faster(than: current, in: addresses), id: pcID), !Task.isCancelled else { return }
+        latencyMs = nil
+        await found(winner.address, winner.health)
     }
 
     private func isMyPC(_ health: HealthInfo) -> Bool { Self.matches(health, id: pcID) }
@@ -258,23 +274,26 @@ final class Connection {
     /// Tries the addresses, then exchanges the code for the token. The old pairing survives a failure.
     func pair(hosts: [HostAddress], code: String, expectedID: String?, deviceName: String) async throws {
         let list = hosts.map { PCAddress(address: $0, kind: .manual) }
-        let probe = self.probe
-        let winner = await AddressRace.run(list) { address in
-            guard let health = await probe(address), Self.matches(health, id: expectedID) else { return nil }
-            return health
+        guard let winner = await race(list, id: expectedID) else {
+            try Task.checkCancellation()
+            // The race only knows that nobody answered: iOS may not let the app out.
+            if let first = list.first { _ = try await BridgeClient(address: first.address, token: nil).health() }
+            throw BridgeError.offline
         }
-        guard let winner else { throw BridgeError.offline }
         guard winner.health.isUpToDate else { throw BridgeError.refused("Sul PC c'è una versione vecchia del programma: aggiornalo e riprova.") }
         let answer = try await BridgeClient(address: winner.address.address, token: nil).pair(code: code, deviceName: deviceName)
-        try Keychain.save(answer.token, Key.token)
+        if !LaunchOptions.demo { try Keychain.save(answer.token, Key.token) }
         token = answer.token
         pcID = answer.id ?? winner.health.id
         pcName = answer.name ?? winner.health.hostname
         addresses = [winner.address] + list.filter { $0.address != winner.address.address }
         current = winner.address
         learned = false
+        looksForFaster = true
+        localNetworkDenied = false
         failures = 0
         save()
+        PhoneLog.info(.net, "paired")
         set(.reconnecting)
         kick()
     }
@@ -295,7 +314,7 @@ final class Connection {
 
     func forget() {
         loop?.cancel()
-        Keychain.delete(Key.token)
+        if !LaunchOptions.demo { Keychain.delete(Key.token) }
         for key in [Key.host, Key.addresses, Key.id, Key.name] { defaults.removeObject(forKey: key) }
         token = nil
         pcID = nil

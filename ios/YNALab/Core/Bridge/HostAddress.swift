@@ -65,12 +65,13 @@ struct PCAddress: Codable, Hashable, Sendable {
             case .lan, .mdns: "Rete di casa"
             case .hotspot: "Hotspot dell'iPhone"
             case .tailscale: "Tailscale"
-            case .manual: "Indirizzo scritto a mano"
+            case .manual: "Scritto a mano"
             }
         }
 
-        /// The link is fast enough for uncompressed sound and large pictures.
-        var isLocal: Bool { self != .tailscale }
+        /// The link is surely fast enough for uncompressed sound and large pictures. An address typed by hand can be
+        /// a Tailscale name: it does not count until the PC says what it is.
+        var isLocal: Bool { self != .tailscale && self != .manual }
     }
 
     var address: HostAddress
@@ -85,6 +86,11 @@ struct PCAddress: Codable, Hashable, Sendable {
             if a != b { return a > b }
             return order.firstIndex(of: $0.kind)! < order.firstIndex(of: $1.kind)!
         }
+    }
+
+    /// Worth a try although the PC already answers at `current`: Tailscale works at home too, but the home network is faster.
+    static func faster(than current: PCAddress, in list: [PCAddress]) -> [PCAddress] {
+        current.kind.isLocal ? [] : ranked(list.filter { $0.kind.isLocal && $0.address != current.address })
     }
 
     /// Adds what the PC says about itself. Addresses typed by hand stay; the others are forgotten after 60 silent days.

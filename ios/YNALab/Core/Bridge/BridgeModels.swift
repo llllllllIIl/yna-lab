@@ -154,6 +154,8 @@ enum BridgeError: Error, Equatable {
     case localNetworkDenied
     /// The PC does not know this phone any more.
     case unauthorized
+    /// The six digits of the pairing are not the ones on the PC.
+    case wrongCode
     /// Not possible, with a sentence for the user.
     case refused(String)
     case server(Int)
@@ -164,6 +166,7 @@ enum BridgeError: Error, Equatable {
         case .offline: "Il PC non risponde."
         case .localNetworkDenied: "Consenti a YNA Lab di usare la rete locale: Impostazioni, App, YNA Lab."
         case .unauthorized: "Il PC non riconosce più questo telefono."
+        case .wrongCode: "Codice sbagliato, ricontrolla le 6 cifre sotto il QR."
         case .refused(let text): text
         case .server, .badAnswer: "Il programma sul PC ha avuto un problema."
         }

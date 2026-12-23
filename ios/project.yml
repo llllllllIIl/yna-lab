@@ -1,6 +1,8 @@
 name: YNALab
 options:
   bundleIdPrefix: com.ynalab
+  # The words are in the code, in Italian: iOS writes dates and its own keys in the same language.
+  developmentLanguage: it
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -19,9 +21,12 @@ targets:
     platform: iOS
     sources:
       - path: YNALab
+      - path: NOVITA.md
+        buildPhase: resources
     info:
       path: YNALab/Info.plist
       properties:
+        CFBundleDevelopmentRegion: it
         CFBundleDisplayName: YNA Lab
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

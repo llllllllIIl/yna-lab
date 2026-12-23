@@ -25,6 +25,7 @@ struct YNALabApp: App {
                 .environment(app.agenda)
                 .environment(app.alarms)
                 .environment(app.call)
+                .environment(app.updates)
                 .preferredColorScheme(.dark)
                 .tint(Theme.light)
                 .onOpenURL { app.open($0) }
