@@ -241,6 +241,8 @@ async def add_alarm(call, text):
 
 @when("svegli")
 async def alarms(call, text):
+    if any(word in text for word in ("portami", "apri le", "vai alle")):
+        return await open_section(call, text)
     await call.doing("agenda", "Leggo le sveglie", .4)
     found, error = await call.phone("alarms_list")
     if error:
