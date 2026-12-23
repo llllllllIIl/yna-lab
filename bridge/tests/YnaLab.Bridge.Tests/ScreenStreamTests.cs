@@ -17,7 +17,8 @@ public sealed class FakeInjector : IInputInjector
     public void Click(int x, int y, MouseButton b, int count = 1) => Add($"click {x},{y} {b} x{count}");
     public void Scroll(int x, int y, int deltaY) => Add($"scroll {x},{y} {deltaY}");
     public void Text(string text) => Add($"text {text}");
-    public void Key(string combo) => Add($"key {combo}");
+    public void Wheel(int dx, int dy) => Add($"wheel {dx},{dy}");
+    public void Key(string combo, int count = 1) => Add(count == 1 ? $"key {combo}" : $"key {combo} x{count}");
     public string[] Snapshot() { lock (Calls) return [.. Calls]; }
 }
 
