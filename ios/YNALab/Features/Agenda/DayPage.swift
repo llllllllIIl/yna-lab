@@ -10,6 +10,8 @@ struct DayPage: View {
     @ScaledMetric(relativeTo: .subheadline) private var hour: CGFloat = 68
     @State private var position = ScrollPosition()
     @State private var hold: Hold?
+    /// The key under the finger also hears it leave: that was not a tap.
+    @State private var letGoAt = Date.distantPast
 
     /// An appointment held by the finger.
     private struct Hold: Equatable {
@@ -86,13 +88,12 @@ struct DayPage: View {
         let height = max(Self.least, to - from - 4)
         let width = place.columns == 1 || held != nil ? room : (room - 8) / 2
         return EventBox(event: event, start: start, height: height, isLit: isLit || held != nil, hasBox: place.columns == 1 && event.isOurs, others: place.hidden.count,
-                        open: { if hold == nil { open(event) } }, done: { withAnimation(Theme.Motion.list) { store.setDone(event, !event.done) } },
+                        open: { if hold == nil, Date.now.timeIntervalSince(letGoAt) > 0.4 { open(event) } }, done: { withAnimation(Theme.Motion.list) { store.setDone(event, !event.done) } },
                         openOther: { if let other = place.hidden.first { open(other) } })
             .frame(width: width, height: height)
             .scaleEffect(held == nil ? 1 : 1.02)
             .shadow(color: .black.opacity(held == nil ? 0 : 0.5), radius: 14, y: 8)
-            // Before the key inside, which would keep the finger for itself; a tap is over long before the hold.
-            .highPriorityGesture(HoldDrag(isOn: event.isOurs && event.start >= day) { drag(event, $0) })
+            .gesture(HoldDrag(isOn: event.isOurs && event.start >= day) { drag(event, $0) })
             .overlay(alignment: .topLeading) { if held != nil { TimeTag(date: start).offset(x: -(Self.left - 10), y: -12) } }
             .offset(x: Self.left + CGFloat(held == nil ? place.column : 0) * (width + 8), y: from + 2)
             .zIndex(held == nil ? 0 : 2)
@@ -111,6 +112,7 @@ struct DayPage: View {
             Haptics.selection()
             hold?.start = start
         case .ended(let isDone):
+            letGoAt = .now
             if let hold, isDone { store.move(event, to: hold.start) }
             withAnimation(Theme.Motion.panel) { hold = nil }
         }
@@ -365,13 +367,19 @@ private struct HoldDrag: UIGestureRecognizerRepresentable {
     var isOn = true
     let onPhase: (Phase) -> Void
 
-    final class Coordinator { var start: CGFloat = 0 }
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var start: CGFloat = 0
+
+        /// The box is also a key, which would keep the finger for itself. The page instead stays still during the hold.
+        func gestureRecognizer(_ press: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { !(other is UIPanGestureRecognizer) }
+    }
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let press = UILongPressGestureRecognizer()
         press.minimumPressDuration = 0.3
+        press.delegate = context.coordinator
         press.isEnabled = isOn
         return press
     }
