@@ -7,7 +7,7 @@ struct MusicView: View {
 
     var body: some View {
         @Bindable var router = router
-        SectionStack(path: $router.music) {
+        NavigationStack(path: $router.music) {
             MusicHome()
                 .environment(\.isInFront, isInFront && router.music.isEmpty)
                 .navigationDestination(for: Router.MusicPage.self) { page in

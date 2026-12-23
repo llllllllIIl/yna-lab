@@ -5,9 +5,11 @@ struct CallChip: View {
     static let size: CGFloat = 56
 
     @Environment(CallCenter.self) private var call
-    @AppStorage("callChipOnRight") private var isOnRight = false
+    /// Kept here and only saved outside: a change of `@AppStorage` does not follow the animation, and the face jumped
+    /// off the screen before coming back.
+    @State private var isOnRight = UserDefaults.standard.bool(forKey: "callChipOnRight")
     /// Of the free height.
-    @AppStorage("callChipHeight") private var height = 0.42
+    @State private var height = UserDefaults.standard.object(forKey: "callChipHeight") as? Double ?? 0.42
     @State private var drag = CGSize.zero
 
     var body: some View {
@@ -29,6 +31,8 @@ struct CallChip: View {
                                 isOnRight = end.x > free.width / 2
                                 height = free.height > 0 ? min(1, max(0, end.y / free.height)) : 0
                             }
+                            UserDefaults.standard.set(isOnRight, forKey: "callChipOnRight")
+                            UserDefaults.standard.set(height, forKey: "callChipHeight")
                         })
         }
     }

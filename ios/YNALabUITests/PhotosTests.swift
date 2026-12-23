@@ -55,7 +55,7 @@ final class PhotosTests: AppTestCase {
         waitFor("6 di 12")
         app.buttons["Tieni"].tap()
         waitFor("7 di 12")
-        XCTAssertEqual(app.buttons["bin"].label, "Cestino, 3 elementi")
+        XCTAssertEqual(app.buttons.matching(identifier: "bin").front.label, "Cestino, 3 elementi")
     }
 
     @MainActor
@@ -86,7 +86,7 @@ final class PhotosTests: AppTestCase {
             drag(-190)
             waitFor("\(next) di 12")
         }
-        app.buttons["bin"].tap()
+        app.buttons.matching(identifier: "bin").front.tap()
         let empty = app.buttons["empty-bin"]
         XCTAssertTrue(empty.waitForExistence(timeout: 6))
         XCTAssertEqual(empty.label, "Elimina 3 elementi")
@@ -99,7 +99,7 @@ final class PhotosTests: AppTestCase {
         app.buttons["Torna alle foto"].tap()
         XCTAssertTrue(card.waitForExistence(timeout: 6))
         waitFor("4 di 12", "what was deleted still counts")
-        XCTAssertEqual(app.buttons["bin"].label, "Cestino, 0 elementi")
+        XCTAssertEqual(app.buttons.matching(identifier: "bin").front.label, "Cestino, 0 elementi")
     }
 
     @MainActor
@@ -124,9 +124,8 @@ final class PhotosTests: AppTestCase {
     @MainActor
     func testTheRealLibrary() {
         launch("real")
-        let ask = app.buttons["Fammi vedere le foto"]
-        if ask.waitForExistence(timeout: 8) {
-            ask.tap()
+        if app.buttons["Fammi vedere le foto"].firstMatch.waitForExistence(timeout: 8) {
+            app.buttons.matching(identifier: "Fammi vedere le foto").front.tap()
             // Limited, full, no.
             let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
             XCTAssertTrue(alert.waitForExistence(timeout: 10))
@@ -140,7 +139,7 @@ final class PhotosTests: AppTestCase {
         drag(-190)
         XCTAssertNotEqual(place, first)
         picture("photos-real")
-        app.buttons["bin"].tap()
+        app.buttons.matching(identifier: "bin").front.tap()
         let empty = app.buttons["empty-bin"]
         XCTAssertTrue(empty.waitForExistence(timeout: 6))
         empty.tap()

@@ -53,6 +53,11 @@ extension XCTestCase {
     }
 }
 
+extension XCUIElementQuery {
+    /// The tests also find what a page covers, hidden from VoiceOver or not: the one in front is drawn last.
+    @MainActor var front: XCUIElement { element(boundBy: max(0, count - 1)) }
+}
+
 /// When something is wrong, what was on the screen at that moment is kept.
 class AppTestCase: XCTestCase {
     override func record(_ issue: XCTIssue) {

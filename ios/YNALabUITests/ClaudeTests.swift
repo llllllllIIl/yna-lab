@@ -91,7 +91,7 @@ final class ClaudeTests: AppTestCase {
         XCTAssertTrue(send.waitForExistence(timeout: 20))
         XCTAssertEqual(send.label, "Rispondi sul PC")
         send.tap()
-        XCTAssertTrue(send.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["picture"].firstMatch.waitForExistence(timeout: 10))
         picture("claude-test-screen")
     }
 

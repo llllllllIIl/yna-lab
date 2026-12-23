@@ -3,7 +3,7 @@ import XCTest
 /// The call used with the fingers, on the sample moments of `CallSamples`.
 final class CallScreenTests: AppTestCase {
     @MainActor
-    private func key(_ app: XCUIApplication, _ name: String) -> XCUIElement { app.buttons[name].firstMatch }
+    private func key(_ app: XCUIApplication, _ name: String) -> XCUIElement { app.buttons.matching(identifier: name).front }
 
     @MainActor
     private func openCall(_ step: String, route: String = "call/pc") -> XCUIApplication {
@@ -93,12 +93,14 @@ final class CallScreenTests: AppTestCase {
     func testTheCallStaysOverTheRemoteScreen() {
         let app = openCall("listening")
         key(app, "Usa lo schermo del PC").tap()
-        let chip = key(app, "Torna alla chiamata")
+        // The page underneath has a key with the same words.
+        let chip = app.buttons.matching(NSPredicate(format: "label == 'Torna alla chiamata' AND identifier != 'call-pc'")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 6))
         let before = chip.frame
         chip.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch)
         picture("call-test-chip")
         XCTAssertNotEqual(chip.frame, before)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(chip.frame))
         chip.tap()
         XCTAssertTrue(key(app, "Riduci la chiamata").waitForExistence(timeout: 5))
     }

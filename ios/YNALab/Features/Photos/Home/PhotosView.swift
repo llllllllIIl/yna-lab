@@ -6,7 +6,7 @@ struct PhotosView: View {
 
     var body: some View {
         @Bindable var router = router
-        SectionStack(path: $router.photos) {
+        NavigationStack(path: $router.photos) {
             PhotosHome()
                 .navigationDestination(for: Router.PhotosPage.self) { page in
                     switch page {

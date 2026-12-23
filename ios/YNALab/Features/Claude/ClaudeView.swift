@@ -7,7 +7,7 @@ struct ClaudeView: View {
 
     var body: some View {
         @Bindable var router = router
-        SectionStack(path: $router.claude) {
+        NavigationStack(path: $router.claude) {
             ClaudeHome()
                 .environment(\.isInFront, isInFront && router.claude.isEmpty)
                 .navigationDestination(for: Router.ClaudePage.self) { page in
