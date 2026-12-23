@@ -125,10 +125,9 @@ final class PhotosTests: AppTestCase {
     func testTheRealLibrary() {
         launch("real")
         if app.buttons["Fammi vedere le foto"].firstMatch.waitForExistence(timeout: 8) {
-            app.buttons.matching(identifier: "Fammi vedere le foto").front.tap()
             // Limited, full, no.
             let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-            XCTAssertTrue(alert.waitForExistence(timeout: 10))
+            tap(app.buttons.matching(identifier: "Fammi vedere le foto").front, until: alert)
             picture("photos-real-permission")
             alert.buttons.element(boundBy: 1).tap()
         }
