@@ -7,10 +7,10 @@ struct ChatView: View {
     @Environment(Connection.self) private var connection
     @Environment(ClaudeInbox.self) private var inbox
 
-    var body: some View { ChatPage(talk: inbox.talk(id)) }
+    var body: some View { OpenChat(talk: inbox.talk(id)) }
 }
 
-private struct ChatPage: View {
+private struct OpenChat: View {
     @Bindable var talk: ChatTalk
     @Environment(Router.self) private var router
     @Environment(Connection.self) private var connection
