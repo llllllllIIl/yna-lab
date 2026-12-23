@@ -71,6 +71,38 @@ public class VideoPiecesTests
         Assert.InRange(rate.Bitrate, RateController.MinBps, 11_000_000);
     }
 
+    /// <summary>When the signal is almost gone only a few answers a second come back, all of them late.</summary>
+    [Fact]
+    public void Few_and_late_answers_are_a_full_network_too()
+    {
+        var rate = new RateController(3_000_000, 12_000_000, 12_000_000);
+        double now = 0;
+        void Feed(double seconds, double every, double trip, int bytes)
+        {
+            for (var end = now + seconds * 1000; now < end; now += every) rate.OnAck(now, trip, bytes, false);
+        }
+        Feed(12, 16, 50, 25_000);
+        Assert.Equal(12_000_000, rate.Bitrate);
+        Feed(10, 250, 1200, 25_000); // 800 kbps get through
+        Assert.InRange(rate.Bitrate, RateController.MinBps, 1_000_000);
+    }
+
+    /// <summary>From the home network to a relay: every answer takes longer, for good, and nothing is in the way.</summary>
+    [Fact]
+    public void A_longer_way_is_not_a_full_network_for_long()
+    {
+        var rate = new RateController(3_000_000, 12_000_000, 12_000_000);
+        double now = 0;
+        void Feed(double seconds, double trip)
+        {
+            for (var end = now + seconds * 1000; now < end; now += 66) rate.OnAck(now, trip, rate.Bitrate / 120, false);
+        }
+        Feed(15, 35);
+        Assert.Equal(12_000_000, rate.Bitrate);
+        Feed(45, 110);
+        Assert.InRange(rate.Bitrate, 6_000_000, 12_000_000);
+    }
+
     [Fact]
     public void Large_pictures_say_how_fast_the_network_is()
     {

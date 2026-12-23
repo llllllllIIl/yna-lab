@@ -63,13 +63,14 @@ internal sealed class PretendFeed(PretendFeeds owner, string codec, int width, i
 internal sealed class PretendFeeds : IVideoFeeds
 {
     public readonly List<PretendFeed> Opened = [];
-    public volatile bool HasNoEncoder, IsBroken, Breaks, GivesNothing, IsOff;
+    public volatile bool HasNoEncoder, IsBroken, Breaks, GivesNothing, IsOff, IsLostAtOnce;
 
     public IVideoFeed Open(ScreenInfo screen, string codec, int maxWidth, int bitrate, Action<EncodedPicture> onPicture)
     {
         if (codec == VideoFormat.H264 && HasNoEncoder) throw new NotSupportedException("none");
         if (codec == VideoFormat.H264 && IsBroken) throw new InvalidOperationException("broken");
         var feed = new PretendFeed(this, codec, screen.Width, screen.Height, maxWidth, onPicture) { GivesNothing = GivesNothing && codec == VideoFormat.H264 };
+        if (IsLostAtOnce && codec == VideoFormat.H264) feed.Lose();
         lock (Opened) Opened.Add(feed);
         return feed;
     }
@@ -290,10 +291,11 @@ public sealed class VideoSocketTests : IDisposable
     [InlineData("broken")]
     [InlineData("silent")]
     [InlineData("off")]
+    [InlineData("lost")]
     public async Task Without_the_encoder_single_pictures_come(string trouble)
     {
         (_feeds.HasNoEncoder, _feeds.IsBroken, _feeds.GivesNothing) = (trouble == "none", trouble == "broken", trouble == "silent");
-        _feeds.IsOff = trouble == "off";
+        (_feeds.IsOff, _feeds.IsLostAtOnce) = (trouble == "off", trouble == "lost");
         await using var phone = await WatchAsync();
         if (trouble == "broken") await phone.StateAsync("retry");
         if (trouble == "silent")
@@ -304,6 +306,7 @@ public sealed class VideoSocketTests : IDisposable
         await phone.TextAsync("video", v => v.GetProperty("codec").GetString() == "jpeg");
         await phone.StateAsync("ok");
         Assert.Equal(2, (await phone.PictureAsync()).Kind);
+        lock (_feeds.Opened) Assert.InRange(_feeds.Opened.Count, 1, 6);
     }
 
     [Fact]

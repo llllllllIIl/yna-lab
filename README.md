@@ -19,11 +19,16 @@ hear the PC's music, and wake up with an alarm that rings like a phone call.</p>
 ---
 
 <p align="center">
-  <a href="docs/screenshots/calls.webp"><img src="docs/screenshots/calls.webp" width="18%" alt="Calls: call Claude on the PC or from the phone"></a>
-  <a href="docs/screenshots/pc.webp"><img src="docs/screenshots/pc.webp" width="18%" alt="PC: status, live screen and actions"></a>
-  <a href="docs/screenshots/screen.webp"><img src="docs/screenshots/screen.webp" width="18%" alt="The PC's screen used from the phone, with the trackpad"></a>
-  <a href="docs/screenshots/music.webp"><img src="docs/screenshots/music.webp" width="18%" alt="Music: remote for the PC's Spotify"></a>
-  <a href="docs/screenshots/alarms.webp"><img src="docs/screenshots/alarms.webp" width="18%" alt="Alarms that ring like a call"></a>
+  <a href="docs/screenshots/claude.webp"><img src="docs/screenshots/claude.webp" width="23%" alt="Claude: a call to the PC, a call from the phone, and the chats open on the PC"></a>
+  <a href="docs/screenshots/call.webp"><img src="docs/screenshots/call.webp" width="23%" alt="A call with Claude, with the pictures of a chat"></a>
+  <a href="docs/screenshots/pc.webp"><img src="docs/screenshots/pc.webp" width="23%" alt="PC: live monitors, load, lock, sleep and shut down"></a>
+  <a href="docs/screenshots/screen.webp"><img src="docs/screenshots/screen.webp" width="23%" alt="The PC used from the phone, with trackpad and keys"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/agenda.webp"><img src="docs/screenshots/agenda.webp" width="23%" alt="Agenda: the day, with the free time"></a>
+  <a href="docs/screenshots/alarms.webp"><img src="docs/screenshots/alarms.webp" width="23%" alt="Alarms that ring like a call"></a>
+  <a href="docs/screenshots/music.webp"><img src="docs/screenshots/music.webp" width="23%" alt="Music: remote for the PC's Spotify"></a>
+  <a href="docs/screenshots/photos.webp"><img src="docs/screenshots/photos.webp" width="23%" alt="Photos: keep or delete with a swipe"></a>
 </p>
 
 <p align="center"><sub>The app in the iPhone simulator, with a pretend PC and made-up data. The interface is in Italian.</sub></p>
@@ -80,7 +85,7 @@ flowchart LR
 - **PC bridge** (`bridge/`): a windowless .NET program that starts with Windows. It only accepts the home network and Tailscale, and only phones paired with a one-time code.
 - **The app finds the PC by itself**: the home network, the iPhone's hotspot or Tailscale, whichever is fastest at that moment.
 - **Claude Code** runs on the PC with your Claude subscription.
-  - **Without asking** it can read and search files, take screenshots and, in the morning briefing only, search the web. Claude Code's own rules also let through read-only commands (such as `ls`), a set of documentation websites, its own notes and temporary folder, and whatever you already allowed in its settings on the PC.
+  - **Without asking** it can read and search files, take screenshots, read your agenda and alarms and search the web. Claude Code's own rules also let through read-only commands (such as `ls`), a set of documentation websites, its own notes and temporary folder, and whatever you already allowed in its settings on the PC.
   - **Clicks, keys, typing, scrolling, any other command and file changes wait for your spoken yes.** The question is short ("Can I type some text?"); the phone's screen shows the request in full: the point to click, the whole text or command, the file and its new content.
   - The answer must be all yes ("yes", "yes, go ahead"). After a question or an unclear answer the app asks once more, then it means no; so does no answer within 2 minutes.
     What could do real damage needs the button on the screen: a spoken yes is not enough.
