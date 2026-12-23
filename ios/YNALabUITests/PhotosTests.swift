@@ -124,6 +124,15 @@ final class PhotosTests: XCTestCase {
     @MainActor
     func testTheRealLibrary() {
         launch("real")
+        let ask = app.buttons["Fammi vedere le foto"]
+        if ask.waitForExistence(timeout: 8) {
+            ask.tap()
+            // Limited, full, no.
+            let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+            XCTAssertTrue(alert.waitForExistence(timeout: 10))
+            picture("photos-real-permission")
+            alert.buttons.element(boundBy: 1).tap()
+        }
         let isThere = card.waitForExistence(timeout: 20)
         picture("photos-real-open")
         XCTAssertTrue(isThere)

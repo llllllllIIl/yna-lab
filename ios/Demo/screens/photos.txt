@@ -1,7 +1,7 @@
 # Tidying the photos: the home, the cards with a finger on them, the bin, and what can go wrong.
 photos-home      | 7 | | -open photos
 photos-tidy      | 9 | | -open photos/tidy
-photos-delete    | 7 | | -open photos/tidy -step delete
+photos-delete    | 10 | | -open photos/tidy -step delete
 photos-keep      | 7 | | -open photos/tidy -step keep
 photos-love      | 7 | | -open photos/tidy -step love
 photos-video     | 10 | | -open photos/tidy -step next
@@ -15,7 +15,7 @@ photos-offline   | 7 | | -open photos/tidy -photos offline
 photos-first     | 7 | | -open photos/tidy -photos few
 photos-shapes    | 7 | | -open photos/tidy -photos shapes
 photos-tall      | 8 | | -open photos/tidy -photos shapes -step next
-photos-finished  | 11 | | -open photos/tidy -photos few -step finish
+photos-finished  | 15 | | -open photos/tidy -photos few -step finish
 photos-reading   | 6 | | -open photos -photos reading
 photos-denied    | 6 | | -open photos -photos denied
 photos-ask       | 6 | | -open photos -photos ask

@@ -253,6 +253,7 @@ final class DeckEngine {
         if side != .none {
             // Before the decision: it changes the pile, and this card must stay among the ones that leave.
             card.phase = .leaving(side)
+            frontSince = time() // of the next one
             card.recalled = nil
             if decide(card.id, side) {
                 card.signal = CardSignal(side: side, amount: 1)
