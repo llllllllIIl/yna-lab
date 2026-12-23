@@ -147,6 +147,19 @@ public sealed class CallToolsTests : IAsyncDisposable
         await phone.DisposeAsync();
     }
 
+    [Theory]
+    [InlineData(7, "domani alle 07:30")]
+    [InlineData(23, "oggi alle 23:30")]
+    public async Task Claude_knows_when_an_alarm_that_rings_once_will_ring(int hour, string when)
+    {
+        var (phone, claude) = await _app.CallAsync();
+        var adding = _app.UseAsync(claude, "alarm_add", new { hour, minute = 30 });
+        var request = await phone.NextAsync("phone_request");
+        await phone.SendAsync(new { type = "phone_result", id = request.GetProperty("id").GetString(), ok = true, result = new { id = "a1" } });
+        Assert.Contains(when, (await adding).Text);
+        await phone.DisposeAsync();
+    }
+
     [Fact]
     public async Task An_alarm_is_done_only_when_the_phone_says_so()
     {

@@ -25,7 +25,8 @@ if (args.Contains("--uninstall-startup"))
     return StartupInstaller.Uninstall();
 
 var builder = WebApplication.CreateBuilder(args);
-var startupOptions = new BridgeOptions();
+// A second bridge for trying things out, next to the installed one: --Bridge:Port=8799 --Bridge:DataDir=… --console
+var startupOptions = builder.Configuration.GetSection("Bridge").Get<BridgeOptions>() ?? new BridgeOptions();
 if (!builder.Environment.IsEnvironment("Testing") && !args.Contains("--console"))
 {
     builder.Logging.ClearProviders();
