@@ -13,8 +13,8 @@
 </p>
 
 <p align="center"><b>Your iPhone as a remote for your PC.</b><br>
-Agenda, alarms that ring like a phone call, your computer's Spotify in your pocket, your PC screen on your phone,<br>
-and a voice call with Claude that sees the screen and uses it for you.</p>
+Call Claude and let it use the computer, answer the chats it has open there, see and use the PC's screen,<br>
+hear the PC's music, and wake up with an alarm that rings like a phone call.</p>
 
 ---
 
@@ -32,51 +32,59 @@ and a voice call with Claude that sees the screen and uses it for you.</p>
 
 | | |
 |---|---|
-| **PC** | Live PC status (CPU, RAM, GPU, latency), shut down / lock / sleep in one tap, and your **PC screen on the phone**: tap, drag, scroll, type. Use any desktop app from there, including the Claude desktop app. |
-| **Call Claude** | Talk to Claude out loud and hear the answer, with **your own photo as a talking avatar** (it stays on the phone). *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Claude looks and reads on its own; before clicking, typing, running a command or changing a file it waits for your spoken **"yes"** ([exceptions](#how-it-works)). |
-| **Agenda** | Your day on a timeline, priorities, animated check-offs. Claude gets it as context when you call. |
-| **Call alarms** | System alarms (AlarmKit) that ring even in silent mode. **Answer** and Claude gives you a morning briefing: today's agenda, a recap of yesterday's Claude chats, or a few headlines. |
-| **Photos** | Clean up your camera roll Tinder-style: swipe left to delete, right to keep, undo, and a trash you confirm once. |
-| **PC Spotify** | Remote for the PC's Spotify (app or browser), **PC audio streamed to the phone** even with the screen locked, **10-band equalizer**, ads muted. |
+| **Claude** | All the Claude chats of the PC, with their pictures. When one **has something to show you or asks a question** you get a notice, and you answer from the phone. |
+| **Calls** | Talk to Claude and hear the answer in a natural voice; interrupt it whenever you like. **Your own photo is the avatar and its mouth moves** (it stays on the phone). On the PC Claude sees the screen, uses it, and reads and answers your other chats; from the phone it sees the iPhone's screen or camera. It can also add appointments and set alarms. Before clicking, typing, running a command or changing a file it waits for your **"yes"** ([exceptions](#how-it-works)). |
+| **PC** | The PC's screen as **live video, used with one finger like a trackpad**: click, drag, scroll, zoom, type, both monitors. Status, lock, sleep, and a shutdown you can still cancel. |
+| **Agenda** | The day on a timeline. Write "dentist Thursday at 3 pm" (in Italian) and it understands; repeated appointments, reminders, the iPhone's calendars beside yours. |
+| **Alarms** | System alarms (AlarmKit) that ring like a call, also in silent mode. **Answer** and Claude tells you the day and yesterday's chats. |
+| **Music** | Remote for the PC's Spotify (app or browser), the **PC's sound on the phone** also with the screen off, an **equalizer you bend with a finger**, ads muted. |
+| **Photos** | Tidy the camera roll one photo at a time: left to delete, right to keep, undo, and a bin you empty once. |
 
 ## Requirements
 
 - An iPhone on **iOS 26**, a free Apple ID (sideloading with AltStore).
 - A Windows 10/11 PC with **.NET 10** and **ffmpeg**.
-- A **Claude subscription** (Pro or Max): chat and calls go through Claude Code on your PC, signed in with your Claude account. No API key, no extra cost.
+- A **Claude subscription** (Pro or Max): chats and calls go through Claude Code on your PC, signed in with your Claude account. No API key, no extra cost.
 
 ## Design
 
-Native iOS layout with a neon-blue look: navy-black background, electric blue `#22B8FF` accents and glows, thin neon borders, light haptics.
+Blue neon at night: tubes of light, rulers and thin lines on dark blue, drawn in code, with haptics that follow the finger.
+Text grows with the size chosen in iOS, and everything has a name for VoiceOver.
 
 ## How it works
 
 ```mermaid
 flowchart LR
     subgraph iPhone["📱 iPhone · YNA Lab app"]
-        A[Agenda · Alarms]
-        M[Music + EQ]
+        T[Claude's chats]
+        C[Call]
         S[PC screen]
-        C[Call + avatar]
+        M[Music + equalizer]
+        A[Agenda · Alarms]
     end
     subgraph PC["💻 PC · YNA Lab Bridge"]
         B[(.NET bridge)]
         CC[Claude Code]
-        W[Windows: screen, mouse, audio, Spotify]
+        V[Natural voice]
+        W[Windows: screen, mouse, sound, Spotify]
     end
-    M -- "MP3 stream" --- B
-    S -- "WebSocket JPEG + touches" --- B
-    C -- "voice → text → chat" --- B
-    B -- "claude -p · MCP permissions" --- CC
-    CC -- "screenshot · click · keys" --- B
+    T -- "chats, pictures, answers" --- B
+    C -- "what you say · its voice · permissions" --- B
+    S -- "H.264 video · touches" --- B
+    M -- "PCM or AAC" --- B
+    B -- "sessions · tools · permissions" --- CC
+    B --- V
     B --- W
 ```
 
 - **PC bridge** (`bridge/`): a windowless .NET program that starts with Windows. It only accepts the home network and Tailscale, and only phones paired with a one-time code.
+- **The app finds the PC by itself**: the home network, the iPhone's hotspot or Tailscale, whichever is fastest at that moment.
 - **Claude Code** runs on the PC with your Claude subscription.
   - **Without asking** it can read and search files, take screenshots and, in the morning briefing only, search the web. Claude Code's own rules also let through read-only commands (such as `ls`), a set of documentation websites, its own notes, and whatever you already allowed in its settings on the PC.
   - **Clicks, keys, typing, scrolling, any other command and file changes wait for your spoken yes.** The question is short ("Can I type some text?"); the phone's screen shows the request in full: the point to click, the whole text or command, the file and its new content.
   - The answer must be all yes ("yes", "yes, go ahead"). After a question or an unclear answer the app asks once more, then it means no; so does no answer within 2 minutes.
+    What could do real damage needs the button on the screen: a spoken yes is not enough.
+- **Speech**: what you say becomes text on the iPhone. The answer is spoken by a voice that runs on the PC ([Supertonic](https://github.com/supertone-inc/supertonic), downloaded once if you want it) or by one of the iPhone's.
 - **iPhone app** (`ios/`): SwiftUI for iOS 26, built here by GitHub Actions and installed with AltStore (free Apple ID, automatic 7-day refresh).
 
 ## Setup
@@ -93,13 +101,14 @@ dotnet test bridge          # bridge: xUnit tests
 
 The same tests run on Windows for every push and pull request that touches the bridge (`.github/workflows/bridge.yml`).
 
-The app is built and tested on every push that touches it (`.github/workflows/ios.yml`): XcodeGen → simulator tests → `YNALab.ipa` in the **latest** release.
+The app is built on every push that touches it (`.github/workflows/ios.yml`): unit tests, gestures, and a picture of every screen on three sizes of iPhone, all against a pretend PC (`ios/Demo`).
+From `main` each build becomes a release, and AltStore offers it as an update.
 
 **Use of AI:** I built this project with Claude Code. I decided what it should do; the AI wrote much of the code, the tests and these docs.
 
 | Folder | Contents |
 |---|---|
-| [`bridge/`](bridge) | PC bridge in C#/.NET 10: API, WebSockets, Claude Code, screen, audio, Spotify |
-| [`ios/`](ios) | SwiftUI app: `Core/` logic, `Features/` screens, `DesignSystem/` style and avatar |
+| [`bridge/`](bridge) | PC bridge in C#/.NET 10: API, WebSockets, Claude Code, voice, screen, sound, Spotify |
+| [`ios/`](ios) | SwiftUI app: `Core/` logic, `Features/` screens, `DesignSystem/` light, keys and type; `Demo/` the pretend PC |
 | [`docs/api.md`](docs/api.md) | Contract between app and bridge |
 
