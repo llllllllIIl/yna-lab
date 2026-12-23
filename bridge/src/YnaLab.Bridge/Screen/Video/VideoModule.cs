@@ -6,7 +6,7 @@ namespace YnaLab.Bridge.Screen.Video;
 /// <summary>The monitors of the PC on the phone (docs/api.md, "/ws/video"). One phone for each monitor: the last one wins.</summary>
 public sealed class VideoHub(VideoTools tools, IDisplay display, IHostApplicationLifetime life)
 {
-    private const int HomeStart = 8_000_000, AwayStart = 3_000_000, Most = 12_000_000;
+    private const int HomeStart = 8_000_000, HomeLink = 100_000_000, AwayStart = 3_000_000, AwayLink = 12_000_000, Most = 12_000_000;
     private static readonly IPNetwork Tailscale = IPNetwork.Parse("100.64.0.0/10");
     private readonly Dictionary<int, VideoSession> _watching = [];
 
@@ -23,7 +23,7 @@ public sealed class VideoHub(VideoTools tools, IDisplay display, IHostApplicatio
         using var over = CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted, life.ApplicationStopping);
         var from = ctx.Connection.RemoteIpAddress;
         var isAway = from is not null && Tailscale.Contains(from.IsIPv4MappedToIPv6 ? from.MapToIPv4() : from);
-        var session = new VideoSession(socket, screen, codec, new RateController(isAway ? AwayStart : HomeStart, Most), tools);
+        var session = new VideoSession(socket, screen, codec, isAway ? new(AwayStart, Most, AwayLink) : new(HomeStart, Most, HomeLink), tools);
 
         VideoSession? before;
         lock (_watching)

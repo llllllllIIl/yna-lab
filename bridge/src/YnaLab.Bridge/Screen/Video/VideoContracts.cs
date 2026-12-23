@@ -19,6 +19,9 @@ public interface IVideoFeed : IDisposable
     /// <summary>Encoding a still page again makes its text sharper: how many times it is worth it.</summary>
     int Passes { get; }
 
+    /// <summary>How much of the page has changed since the last picture, from 0 to 1.</summary>
+    double Changed { get; }
+
     /// <summary>The pointer, when it changed during the last Wait.</summary>
     PointerShape? NewShape { get; }
 
@@ -28,8 +31,8 @@ public interface IVideoFeed : IDisposable
     /// <summary>False while the encoder is busy.</summary>
     bool IsReady();
 
-    /// <summary>Encodes the last picture. Only after IsReady.</summary>
-    void Encode(bool key);
+    /// <summary>Encodes the last picture. Only after IsReady. floor: how coarse it has to be at least, 0 when the encoder is free.</summary>
+    void Encode(bool key, int floor);
 
     void SetBitrate(int bitsPerSecond);
 }
