@@ -31,17 +31,23 @@ public static class CpuMath
 public sealed partial class WindowsSystemStats : ISystemStats, IDisposable
 {
     private readonly Timer _timer;
+    private readonly TimeSpan _pause;
+    private readonly Func<double?> _readGpu;
     private CpuTimes? _prevCpu;
     private volatile StatsSnapshot _latest = new(0, 0, null);
     private List<PerformanceCounter>? _gpuCounters;
     private DateTime _gpuRefreshedAt;
     private bool _gpuUnavailable;
 
-    public WindowsSystemStats()
+    public WindowsSystemStats() : this(null, TimeSpan.FromSeconds(1)) { }
+
+    internal WindowsSystemStats(Func<double?>? readGpu, TimeSpan pause)
     {
+        (_readGpu, _pause) = (readGpu ?? ReadGpuPercent, pause);
         _prevCpu = ReadCpuTimes();
         _latest = new StatsSnapshot(0, ReadRamPercent(), null);
-        _timer = new Timer(_ => Sample(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        _timer = new Timer(_ => Sample());
+        _timer.Change(pause, Timeout.InfiniteTimeSpan);
     }
 
     public StatsSnapshot Read() => _latest;
@@ -53,12 +59,15 @@ public sealed partial class WindowsSystemStats : ISystemStats, IDisposable
             var cpu = ReadCpuTimes();
             var cpuPercent = _prevCpu is null ? 0 : CpuMath.Usage(_prevCpu, cpu);
             _prevCpu = cpu;
-            _latest = new StatsSnapshot(cpuPercent, ReadRamPercent(), ReadGpuPercent());
+            _latest = new StatsSnapshot(cpuPercent, ReadRamPercent(), _readGpu());
         }
         catch
         {
             // A failed sample keeps the previous one.
         }
+        // One at a time: with the PC at 100 % a sample can take seconds, and a repeating timer would fill all the threads.
+        try { _timer.Change(_pause, Timeout.InfiniteTimeSpan); }
+        catch (ObjectDisposedException) { }
     }
 
     private static CpuTimes ReadCpuTimes()
