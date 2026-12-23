@@ -121,7 +121,8 @@ enum News {
         return lines(text)
     }()
 
+    /// Only the ones of this version: the older ones come after a line of dashes.
     static func lines(_ text: String) -> [String] {
-        text.split(whereSeparator: \.isNewline).filter { $0.hasPrefix("- ") }.map { $0.dropFirst(2).trimmingCharacters(in: .whitespaces) }
+        text.split(whereSeparator: \.isNewline).prefix { $0 != "---" }.filter { $0.hasPrefix("- ") }.map { $0.dropFirst(2).trimmingCharacters(in: .whitespaces) }
     }
 }

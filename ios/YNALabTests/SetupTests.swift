@@ -122,7 +122,7 @@ final class UpdateTests: XCTestCase {
     }
 
     func testNews() {
-        XCTAssertEqual(News.lines("# Novità\n\n- Prima cosa.\n- Seconda cosa. \ntesto"), ["Prima cosa.", "Seconda cosa."])
+        XCTAssertEqual(News.lines("# Novità\n\n- Prima cosa.\n- Seconda cosa. \ntesto\n---\n- Vecchia."), ["Prima cosa.", "Seconda cosa."])
         XCTAssertFalse(News.items.isEmpty, "NOVITA.md is in the app")
     }
 }
