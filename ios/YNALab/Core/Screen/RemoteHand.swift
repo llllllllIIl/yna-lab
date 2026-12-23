@@ -262,10 +262,11 @@ final class RemoteHand {
         guard isReady else { return }
         wheel.run(speed)
         guard wheel.isRunning else { return }
-        let clock = self.clock ?? FrameClock { [weak self] time in
-            guard let self else { return false }
-            self.turn(self.wheel.step(time))
-            return self.wheel.isRunning
+        let clock = self.clock ?? ScreenClock()
+        clock.onFrame = { [weak self] time in
+            guard let self else { return }
+            turn(wheel.step(time))
+            if !wheel.isRunning { self.clock?.stop() }
         }
         self.clock = clock
         clock.start()
