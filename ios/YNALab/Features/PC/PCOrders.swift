@@ -111,6 +111,7 @@ struct ShutdownPanel: View {
         }
         .padding(.leading, 14)
         .padding(.trailing, 6)
+        .padding(.vertical, 8) // with the largest letters the text is taller than the key
         .frame(minHeight: 56)
         .panel(live: true)
     }
