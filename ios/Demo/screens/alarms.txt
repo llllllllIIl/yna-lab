@@ -1,0 +1,10 @@
+# The alarms, their sheet, the ringing page.
+alarms-list      | 3 | | -open alarms
+alarms-tonight   | 3 | | -open alarms -step tonight
+alarms-none      | 3 | | -open alarms -step none
+alarms-refused   | 3 | | -open alarms -step refused
+alarms-edit      | 3 | | -open alarms -step edit
+alarms-new       | 3 | | -open alarms/new
+alarms-ringtones | 3 | | -open alarms -step ringtones
+alarms-ringing   | 3 | | -open alarms/ringing
+alarms-settings  | 3 | | -open settings/alarms
