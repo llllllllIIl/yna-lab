@@ -42,11 +42,12 @@ extension XCTestCase {
         }
     }
 
-    /// A touch while the page is still coming in is lost: then once more.
+    /// A touch while the page is still coming in is lost: then once more. A finger only knows the place, so when XCUITest
+    /// says that a page behind is in the way, the place is touched.
     @MainActor
     func tap(_ key: XCUIElement, until result: XCUIElement) {
-        for _ in 0..<3 where !result.exists {
-            if key.isHittable { key.tap() }
+        for turn in 0..<3 where !result.exists {
+            if key.isHittable { key.tap() } else if turn > 0 { key.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
             _ = result.waitForExistence(timeout: 4)
         }
         XCTAssertTrue(result.exists)
