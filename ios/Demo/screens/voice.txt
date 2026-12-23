@@ -1,0 +1,9 @@
+# Whole calls with a user who speaks: the state on screen comes from the engine, not from a sample.
+voice-listening | 7  | | -open call/pc
+voice-asking    | 16 | | -open call/pc -step say:Il_PC_è_lento
+voice-done      | 24 | | -open call/pc -step say:Il_PC_è_lento;sì
+voice-story     | 14 | | -open call/pc -step say:Raccontami_una_storia
+voice-chat      | 13 | | -open call/pc -step say:Cosa_ha_fatto_la_chat_Rendering
+voice-pc-off    | 20 | | -open call/pc -pc off
+voice-limit     | 13 | call-limit | -open call/pc -step say:Ciao
+voice-morning   | 12 | | -open call/briefing

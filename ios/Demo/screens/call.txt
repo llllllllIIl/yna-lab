@@ -1,0 +1,38 @@
+# The call in every state, then Claude's face and its settings.
+call-listening      | 5 | | -open call/pc -step listening
+call-connecting     | 3 | | -open call/pc -step connecting
+call-thinking       | 4 | | -open call/pc -step thinking
+call-speaking       | 5 | | -open call/pc -step speaking
+call-speaking-photo | 5 | | -open call/pc -step speaking-photo
+call-approval       | 5 | | -open call/pc -step approval
+call-approval-details | 5 | | -open call/pc -step approval-details
+call-approval-long  | 5 | | -open call/pc -step approval-long
+call-approval-button | 4 | | -open call/pc -step approval-button
+call-expired        | 4 | | -open call/pc -step expired
+call-allowed        | 4 | | -open call/pc -step allowed
+call-chat-card      | 5 | | -open call/pc -step chat-card
+call-chat-card-many | 5 | | -open call/pc -step chat-card-many
+call-muted          | 4 | | -open call/pc -step muted
+call-problem        | 4 | | -open call/pc -step problem
+call-lost           | 4 | | -open call/pc -step lost
+call-phone          | 4 | | -open call/phone -step phone
+call-phone-waiting  | 4 | | -open call/phone -step phone-waiting
+call-phone-declined | 4 | | -open call/phone -step phone-declined
+call-phone-seen     | 4 | | -open call/phone -step phone-seen
+call-phone-camera   | 4 | | -open call/phone -step phone-camera
+call-briefing       | 4 | | -open call/briefing -step briefing
+call-keyboard       | 5 | | -open call/pc -step keyboard
+call-keyboard-approval | 5 | | -open call/pc -step keyboard-approval
+call-chats-sheet    | 5 | | -open call/pc -step chats-sheet
+call-conversation   | 5 | | -open call/pc -step conversation
+call-bar            | 5 | | -open call/pc -step bar
+call-bar-muted      | 5 | | -open call/pc -step bar-muted
+call-faces          | 4 | | -open call/pc -step faces
+call-faces-photo    | 6 | | -open call/pc -step faces-photo
+call-face-page       | 4 | | -open settings/face
+call-face-page-photo | 5 | | -open settings/face -step photo
+call-voice-page      | 4 | voices-missing | -open settings/voice
+call-voice-ready     | 4 | voices-ready | -open settings/voice
+call-voice-installing | 5 | voices-installing | -open settings/voice
+call-voice-failed    | 4 | voices-failed | -open settings/voice
+call-chip            | 5 | | -open call/pc -step chip
