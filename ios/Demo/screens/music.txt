@@ -1,0 +1,12 @@
+# Music and its equalizer.
+music-playing        | 6  |            | -open music
+music-listening      | 7  |            | -open music -step listening
+music-long           | 9  | music-long | -open music
+music-ad             | 5  | music-ad   | -open music -step listening
+music-none           | 5  | music-none | -open music
+music-no-sound       | 5  | no-sound   | -open music -step listening
+music-away           | 16 |            | -open music -pc off
+music-options        | 5  |            | -open music -step options
+music-equalizer      | 4  |            | -open music/equalizer
+music-equalizer-band | 4  |            | -open music/equalizer -step band
+music-large          | 6  |            | -open music -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
