@@ -1,68 +1,69 @@
-using System.Collections.Concurrent;
+using YnaLab.Bridge.Chats;
 
 namespace YnaLab.Bridge.History;
 
-/// <summary>Claude Code sessions saved on this PC: %USERPROFILE%\.claude\projects\&lt;folder&gt;\&lt;id&gt;.jsonl.</summary>
-public sealed class SessionRepository(string projectsDir)
+public sealed record ChatLine(string Role, string Text, DateTimeOffset Timestamp);
+
+public sealed record SessionSummary(string Id, string Cwd, string Title, DateTimeOffset UpdatedAt, int MessageCount);
+
+public sealed record SessionDetail(SessionSummary Summary, IReadOnlyList<ChatLine> Messages);
+
+/// <summary>
+/// The sessions of Claude Code as app 1.0 knows them: also the calls, and only what the user and Claude said.
+/// </summary>
+internal sealed class SessionRepository(ChatIndex index)
 {
-    private readonly ConcurrentDictionary<string, (DateTime Mtime, SessionDetail? Detail)> _cache = new();
+    /// <summary>While the PC's chats are read for the first time, what is ready is better than no answer.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(8);
 
     public static bool IsValidId(string id) => Guid.TryParse(id, out _);
 
-    public IReadOnlyList<SessionSummary> List(int limit = 50)
+    public async Task<IReadOnlyList<SessionSummary>> ListAsync(int limit, CancellationToken ct = default)
     {
-        return Files()
-            .OrderByDescending(f => f.LastWriteTimeUtc)
-            .Select(Load)
-            .Where(d => d is not null)
-            .Take(Math.Clamp(limit, 1, 200))
-            .Select(d => d!.Summary)
-            .ToList();
+        await index.RefreshAsync(Patience, ct);
+        return [.. index.Chats.OrderByDescending(c => c.WrittenUtc).Select(SummaryOf).OfType<SessionSummary>().Take(Math.Clamp(limit, 1, 200))];
     }
 
-    public SessionDetail? Get(string id) => Find(id) is { } f ? Load(f) : null;
-
-    public string? CwdOf(string id) => Get(id)?.Summary.Cwd is { Length: > 0 } cwd ? cwd : null;
-
-    private FileInfo? Find(string id)
+    public async Task<SessionDetail?> GetAsync(string id, CancellationToken ct = default)
     {
-        if (!IsValidId(id)) return null;
-        return Files().FirstOrDefault(f => string.Equals(Path.GetFileNameWithoutExtension(f.Name), id, StringComparison.OrdinalIgnoreCase));
+        await index.RefreshAsync(Patience, ct);
+        return index.Find(id) is { } chat && SummaryOf(chat) is { } summary ? new SessionDetail(summary, LinesOf(chat, _ => true, int.MaxValue)) : null;
     }
 
-    private IEnumerable<FileInfo> Files()
+    public async Task<string?> CwdOfAsync(string id, CancellationToken ct = default)
     {
-        if (!Directory.Exists(projectsDir)) return [];
-        // Top-level session files only: sub-agent transcripts live deeper and are not conversations of their own.
-        return new DirectoryInfo(projectsDir)
-            .EnumerateDirectories()
-            .SelectMany(d => d.EnumerateFiles("*.jsonl"))
-            .Where(f => IsValidId(Path.GetFileNameWithoutExtension(f.Name)));
+        await index.RefreshAsync(Patience, ct);
+        return index.Find(id)?.Folder;
     }
 
-    private SessionDetail? Load(FileInfo file)
+    /// <summary>The last things said between two moments in each session, the session that ended first in front.</summary>
+    public async Task<IReadOnlyList<SessionDetail>> BetweenAsync(DateTimeOffset from, DateTimeOffset to, int most, CancellationToken ct = default)
     {
-        var key = file.FullName;
-        if (_cache.TryGetValue(key, out var hit) && hit.Mtime == file.LastWriteTimeUtc) return hit.Detail;
+        await index.RefreshAsync(Patience, ct);
+        List<SessionDetail> sessions = [];
+        foreach (var chat in index.Chats)
+            if (LinesOf(chat, e => e.At >= from && e.At < to, most) is { Count: > 0 } lines && SummaryOf(chat) is { } summary)
+                sessions.Add(new SessionDetail(summary, lines));
+        return [.. sessions.OrderBy(s => s.Messages[^1].Timestamp)];
+    }
 
-        SessionDetail? detail;
-        try
+    private static SessionSummary? SummaryOf(Transcript chat)
+    {
+        lock (chat.Gate)
         {
-            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            using var reader = new StreamReader(stream);
-            detail = SessionParser.Parse(Path.GetFileNameWithoutExtension(file.Name), ReadLines(reader));
+            var said = chat.Entries.Where(IsSaid).ToList();
+            return said.Count == 0 ? null : new SessionSummary(chat.Id, chat.Folder ?? "", chat.Title ?? "", said.Max(e => e.At), said.Count);
         }
-        catch (Exception)
-        {
-            return null; // one unreadable or odd file must not break the whole history
-        }
-
-        _cache[key] = (file.LastWriteTimeUtc, detail);
-        return detail;
     }
 
-    private static IEnumerable<string> ReadLines(StreamReader reader)
+    private static List<ChatLine> LinesOf(Transcript chat, Func<Entry, bool> which, int most)
     {
-        while (reader.ReadLine() is { } line) yield return line;
+        List<(Entry Entry, string? Text)> taken;
+        lock (chat.Gate) taken = [.. chat.Entries.Where(e => IsSaid(e) && which(e)).TakeLast(most).Select(e => (e, e.IsWhole ? e.Text : null))];
+        using var file = new TranscriptTexts(chat);
+        return [.. taken.Select(t => new ChatLine(t.Entry.Role == Transcript.User ? "user" : "assistant", t.Text ?? file.Read(t.Entry), t.Entry.At))];
     }
+
+    /// <summary>App 1.0 knows neither the notes between chats nor the messages made only of pictures.</summary>
+    private static bool IsSaid(Entry entry) => entry.Role != Transcript.Note && entry.FullLength > 0;
 }

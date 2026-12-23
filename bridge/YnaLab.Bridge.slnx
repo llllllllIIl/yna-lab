@@ -3,6 +3,7 @@
     <Project Path="src/YnaLab.Bridge/YnaLab.Bridge.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/FakeClaude/FakeClaude.csproj" />
     <Project Path="tests/YnaLab.Bridge.Tests/YnaLab.Bridge.Tests.csproj" />
   </Folder>
 </Solution>

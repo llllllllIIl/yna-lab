@@ -10,6 +10,9 @@ public sealed class ClaudeRunner(BridgeOptions options, McpSecret mcpSecret, ILo
 {
     public static readonly string[] AllowedTools = ["Read", "Glob", "Grep"];
 
+    /// <summary>After its answer Claude Code closes in some seconds. A program that it opened can keep its output open for ever.</summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
     public async Task RunAsync(ClaudeRun run, Func<ChatEvent, Task> onEvent, CancellationToken ct)
     {
         var (exe, prefixArgs) = ClaudeLocator.Find(options.ClaudePath)
@@ -45,15 +48,30 @@ public sealed class ClaudeRunner(BridgeOptions options, McpSecret mcpSecret, ILo
         process.StandardInput.Close();
 
         var finished = false;
-        while (await process.StandardOutput.ReadLineAsync(ct) is { } line)
+        var output = new RunOutput(TimeProvider.System);
+        using var enough = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        try
         {
-            foreach (var ev in StreamJsonParser.ParseLine(line))
+            while (await process.StandardOutput.ReadLineAsync(ct).AsTask().WaitAsync(enough.Token) is { } line)
             {
-                if (ev is Finished) finished = true;
-                await onEvent(ev);
+                foreach (var ev in output.Read(line))
+                {
+                    if (ev is Finished)
+                    {
+                        finished = true;
+                        enough.CancelAfter(Patience);
+                    }
+                    await onEvent(ev);
+                }
             }
+            await process.WaitForExitAsync(enough.Token);
         }
-        await process.WaitForExitAsync(ct);
+        catch (OperationCanceledException) when (finished && !ct.IsCancellationRequested)
+        {
+            try { process.Kill(); } // only Claude: what it opened is the user's
+            catch (InvalidOperationException) { }
+            return;
+        }
         ct.ThrowIfCancellationRequested();
         if (!finished)
             throw new InvalidOperationException($"Claude Code si è chiuso senza rispondere (codice {process.ExitCode}).");
@@ -79,6 +97,9 @@ public sealed class ClaudeRunner(BridgeOptions options, McpSecret mcpSecret, ILo
         yield return "--output-format";
         yield return "stream-json";
         yield return "--verbose";
+        // Not those of the project where a chat goes on: they could allow commands without asking the phone.
+        yield return "--setting-sources";
+        yield return "user";
         yield return "--allowedTools";
         yield return string.Join(",", CallModes.FreeTool(run.Mode) is { } free ? [.. AllowedTools, free] : AllowedTools);
         if (CallModes.SystemPrompt(run.Mode) is { } callPrompt)
@@ -96,6 +117,7 @@ public sealed class ClaudeRunner(BridgeOptions options, McpSecret mcpSecret, ILo
         {
             yield return "--resume";
             yield return id;
+            if (run.InCopy) yield return "--fork-session";
         }
     }
 }
@@ -104,11 +126,11 @@ public static class ClaudeLocator
 {
     /// <summary>
     /// Finds Claude Code without going through a shell: claude.exe on PATH or in ~/.local/bin,
-    /// otherwise node + the npm package's cli.js. Returns null if none exists.
+    /// otherwise node + the npm package's cli.js. Returns null if none exists, or if the configured path does not.
     /// </summary>
     public static (string Exe, string[] PrefixArgs)? Find(string configured, string? pathVar = null, string? home = null, string? appData = null)
     {
-        if (Path.IsPathRooted(configured) && File.Exists(configured)) return (configured, []);
+        if (Path.IsPathRooted(configured)) return File.Exists(configured) ? (configured, []) : null;
 
         pathVar ??= Environment.GetEnvironmentVariable("PATH") ?? "";
         home ??= Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using YnaLab.Bridge.Chats;
 using YnaLab.Bridge.History;
 
 namespace YnaLab.Bridge.Chat;
@@ -8,19 +9,48 @@ namespace YnaLab.Bridge.Chat;
 /// <summary>Only one Claude run at a time on this PC, whichever phone connection asks.</summary>
 public sealed class ChatGate
 {
+    private volatile bool _ending;
+    private int _waiting;
+
     public SemaphoreSlim Semaphore { get; } = new(1, 1);
+
+    /// <summary>The run has given its answer or was stopped, but Claude Code takes up to some seconds to close.</summary>
+    public void Ending() => _ending = true;
+
+    public void Leave()
+    {
+        _ending = false;
+        Semaphore.Release();
+    }
+
+    /// <summary>Enters at once, or when the run that is ending has closed: one can wait. Null when Claude is really busy.</summary>
+    public Task? Enter(CancellationToken ct)
+    {
+        var ending = _ending; // read first: the run can close right now
+        if (Semaphore.Wait(0, CancellationToken.None)) return Task.CompletedTask;
+        return ending && Interlocked.Exchange(ref _waiting, 1) == 0 ? WaitAsync(ct) : null;
+    }
+
+    private async Task WaitAsync(CancellationToken ct)
+    {
+        try { await Semaphore.WaitAsync(ct); }
+        finally { Volatile.Write(ref _waiting, 0); }
+    }
 }
 
 /// <summary>
 /// WebSocket /ws/chat. Phone → bridge: user_message, stop, permission_response.
 /// Bridge → phone: started, assistant_text, tool_use, done, error, busy, permission_request.
 /// </summary>
-public sealed class ChatHub(
+internal sealed class ChatHub(
     IClaudeRunner runner,
     ChatGate gate,
     SessionRepository sessions,
+    ChatCatalog chats,
+    LiveSessions live,
     PermissionBroker broker,
     BridgeOptions options,
+    TimeProvider time,
     ILogger<ChatHub> log)
 {
     internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -39,7 +69,7 @@ public sealed class ChatHub(
 
     public async Task RunConnectionAsync(WebSocket socket, CancellationToken aborted)
     {
-        var connection = new Connection(socket);
+        var connection = new Connection(socket, limit: TimeSpan.FromSeconds(5));
         CancellationTokenSource? runCts = null;
         Task? runTask = null;
 
@@ -54,16 +84,19 @@ public sealed class ChatHub(
                 switch (StreamJsonParser.Str(root, "type"))
                 {
                     case "user_message":
-                        if (runTask is { IsCompleted: false } || !gate.Semaphore.Wait(0))
+                        var next = CancellationTokenSource.CreateLinkedTokenSource(aborted);
+                        if (gate.Enter(next.Token) is not { } entered)
                         {
+                            next.Dispose();
                             await connection.SendAsync(new { type = "busy" });
                             break;
                         }
-                        runCts = CancellationTokenSource.CreateLinkedTokenSource(aborted);
-                        runTask = RunAsync(connection, root, runCts.Token);
+                        runCts = next;
+                        runTask = RunAsync(connection, root, entered, next.Token);
                         break;
 
                     case "stop":
+                        if (runTask is { IsCompleted: false }) gate.Ending();
                         runCts?.Cancel();
                         break;
 
@@ -77,8 +110,12 @@ public sealed class ChatHub(
         catch (WebSocketException) { }
         finally
         {
-            runCts?.Cancel();
-            OnClosed(connection);
+            if (runTask is { IsCompleted: false })
+            {
+                gate.Ending();
+                runCts?.Cancel();
+                broker.DenyAll();
+            }
             if (socket.State == WebSocketState.CloseReceived)
             {
                 try { await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None); }
@@ -102,10 +139,17 @@ public sealed class ChatHub(
         }
     }
 
-    private void OnClosed(Connection connection) => broker.DenyAll();
-
-    private async Task RunAsync(Connection connection, JsonElement request, CancellationToken ct)
+    private async Task RunAsync(Connection connection, JsonElement request, Task entered, CancellationToken ct)
     {
+        try
+        {
+            await entered;
+        }
+        catch (OperationCanceledException)
+        {
+            await connection.TrySendAsync(new { type = "done", sessionId = (string?)null, isError = false, stopped = true });
+            return;
+        }
         try
         {
             var text = StreamJsonParser.Str(request, "text") ?? "";
@@ -116,20 +160,27 @@ public sealed class ChatHub(
                 : null;
 
             var workingDir = options.WorkspaceDir;
-            if (sessionId is not null && sessions.CwdOf(sessionId) is { } cwd && Directory.Exists(cwd)) workingDir = cwd;
+            if (sessionId is not null && await sessions.CwdOfAsync(sessionId, ct) is { } cwd && Directory.Exists(cwd)) workingDir = cwd;
 
             var mode = CallModes.Parse(StreamJsonParser.Str(request, "mode"));
             var screen = request.TryGetProperty("screen", out var sc) && sc.ValueKind == JsonValueKind.Number ? sc.GetInt32() : 0;
             var prompt = PromptBuilder.Build(text, agenda);
             if (mode == CallMode.Briefing)
             {
-                var recent = sessions.List(200).Select(s => sessions.Get(s.Id)).OfType<SessionDetail>();
-                prompt = BriefingContext.Build(recent, DateTimeOffset.Now) + "\n\n" + prompt;
+                var now = time.GetLocalNow();
+                var today = new DateTimeOffset(now.Date, now.Offset);
+                var yesterday = await sessions.BetweenAsync(today.AddDays(-1), today, BriefingContext.LinesPerChat, ct);
+                prompt = BriefingContext.Build(yesterday) + "\n\n" + prompt;
             }
-            var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen));
+            live.Refresh();
+            var run = new ClaudeRun(prompt, sessionId, workingDir, mode, Math.Max(0, screen), InCopy: sessionId is not null && chats.IsOpen(sessionId));
             using var attached = broker.Attach(req => connection.SendAsync(
                 new { type = "permission_request", id = req.Id, toolName = req.ToolName, summary = req.Summary }));
-            await runner.RunAsync(run, ev => connection.SendAsync(ToMessage(ev)), ct);
+            await runner.RunAsync(run, ev =>
+            {
+                if (ev is Finished) gate.Ending();
+                return connection.SendAsync(ToMessage(ev));
+            }, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -142,7 +193,7 @@ public sealed class ChatHub(
         }
         finally
         {
-            gate.Semaphore.Release();
+            gate.Leave();
         }
     }
 
@@ -178,7 +229,9 @@ public sealed class ChatHub(
     }
 
     /// <summary>Serializes sends: the run and the receive loop may both write.</summary>
-    public sealed class Connection(WebSocket socket)
+    /// <param name="socket">The phone.</param>
+    /// <param name="limit">How long the phone can take for a message before it counts as gone.</param>
+    public sealed class Connection(WebSocket socket, TimeSpan? limit = null)
     {
         private readonly SemaphoreSlim _send = new(1, 1);
 
@@ -188,7 +241,13 @@ public sealed class ChatHub(
             await _send.WaitAsync();
             try
             {
-                await socket.SendAsync(bytes, WebSocketMessageType.Text, true, CancellationToken.None);
+                using var late = new CancellationTokenSource(limit ?? Timeout.InfiniteTimeSpan);
+                await socket.SendAsync(bytes, WebSocketMessageType.Text, true, late.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                socket.Abort(); // the phone takes nothing more: its run must not keep the others out
+                throw new WebSocketException("The phone does not read.");
             }
             finally
             {

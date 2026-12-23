@@ -47,8 +47,8 @@ and use the PC. On a network you share with people you do not trust, use the Tai
 ## Good to know
 
 - The PC must be on with your user signed in (a locked screen is fine).
-- From the phone Claude can read files on its own; anything else (commands, edits, clicks, shutdown) asks
-  **Allow / Deny** on the phone. No answer within 2 minutes means "Deny".
+- During a call Claude can read files and look at the screen on its own; commands, edits and clicks wait for
+  your spoken **yes** (the few exceptions are in the [README](../README.md#how-it-works)). No answer within 2 minutes means no.
 - New chats work in the folder `C:\Users\<you>\AssistenteiPhone`.
 - Streamed music is the whole PC's audio, 2–4 seconds behind. The equalizer only changes what the phone plays.
 - During Spotify ads the bridge mutes Spotify and unmutes it afterwards (can be turned off in the app).

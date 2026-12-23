@@ -8,18 +8,23 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using YnaLab.Bridge.Security;
+using YnaLab.Bridge.SystemInfo;
 
 namespace YnaLab.Bridge.Tests;
 
 /// <summary>Bridge hosted in memory, with its data in a throwaway folder.</summary>
 public sealed class TestApp : WebApplicationFactory<Program>
 {
-    public string Root { get; } = Path.Combine(Path.GetTempPath(), "ynalab-tests", Guid.NewGuid().ToString("N"));
+    public string Root { get; }
+    private readonly bool _isOwnRoot;
     private readonly Action<IServiceCollection>? _services;
     private readonly IPAddress _remoteIp;
 
-    public TestApp(Action<IServiceCollection>? services = null, IPAddress? remoteIp = null)
+    /// <param name="root">A folder that outlives this app, to try a restart.</param>
+    public TestApp(Action<IServiceCollection>? services = null, IPAddress? remoteIp = null, string? root = null)
     {
+        _isOwnRoot = root is null;
+        Root = root ?? Path.Combine(Path.GetTempPath(), "ynalab-tests", Guid.NewGuid().ToString("N"));
         _services = services;
         _remoteIp = remoteIp ?? IPAddress.Loopback;
         Directory.CreateDirectory(Root);
@@ -55,8 +60,10 @@ public sealed class TestApp : WebApplicationFactory<Program>
                 WorkspaceDir = Path.Combine(Root, "workspace"),
                 ClaudeProjectsDir = Path.Combine(Root, "claude-projects"),
                 ClaudeSessionsDir = Path.Combine(Root, "claude-sessions"),
+                ClaudePath = Path.Combine(Root, "no-claude.exe"), // a test never starts the real one
             });
             s.AddSingleton<IStartupFilter>(new RemoteIpFilter(_remoteIp));
+            s.AddSingleton<ISystemStats>(new FakeSystemStats(new StatsSnapshot(0, 0, null))); // the real one is heavy, and a test has no use for it
             _services?.Invoke(s);
         });
     }
@@ -64,6 +71,7 @@ public sealed class TestApp : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
+        if (!_isOwnRoot) return;
         try { Directory.Delete(Root, true); } catch { /* best effort */ }
     }
 
