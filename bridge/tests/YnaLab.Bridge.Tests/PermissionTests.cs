@@ -26,6 +26,20 @@ public class PermissionTests
         Assert.Equal(new PermissionRequest(seen!.Id, "Bash", "shutdown /s /t 300"), seen);
     }
 
+    [Theory]
+    [InlineData("Write", """{"file_path":"C:\\a.txt","content":"uno\ndue"}""", "Write\nfile_path: C:\\a.txt\ncontent: uno\ndue")]
+    [InlineData("WebFetch", """{"url":"https://example.com/a"}""", "WebFetch\nurl: https://example.com/a")]
+    public async Task Phone_sees_every_field_before_answering(string tool, string input, string expected)
+    {
+        var broker = new PermissionBroker(TimeProvider.System);
+        PermissionRequest? seen = null;
+        using var _ = broker.Attach(req => { seen = req; broker.Resolve(req.Id, false); return Task.CompletedTask; });
+
+        await ApprovalTool.Approve(tool, JsonDocument.Parse(input).RootElement, null, broker, CancellationToken.None);
+
+        Assert.Equal(expected, seen!.Summary);
+    }
+
     [Fact]
     public async Task Deny_returns_italian_message()
     {
@@ -84,6 +98,32 @@ public class PermissionTests
         await ws.SendAsync(new { type = "permission_response", id = req.GetProperty("id").GetString(), allow = true });
         await ws.ReceiveTypeAsync("done");
 
+        Assert.True(result);
+    }
+
+    [Fact]
+    public async Task Another_socket_that_closes_does_not_answer_for_the_user()
+    {
+        bool? result = null;
+        PermissionBroker? broker = null;
+        var runner = new FakeRunner
+        {
+            Behavior = async (_, emit, ct) =>
+            {
+                result = await broker!.RequestAsync("Bash", "x", ct);
+                await emit(new Finished("s1", false));
+            },
+        };
+        using var app = new TestApp(s => s.AddSingleton<IClaudeRunner>(runner));
+        broker = app.Services.GetRequiredService<PermissionBroker>();
+        var old = await WsClient.ConnectAsync(app, "/ws/chat");
+        await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
+        await ws.SendAsync(new { type = "user_message", text = "x" });
+        var request = await ws.ReceiveTypeAsync("permission_request");
+        await old.Socket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
+
+        await ws.SendAsync(new { type = "permission_response", id = request.GetProperty("id").GetString(), allow = true });
+        await ws.ReceiveTypeAsync("done");
         Assert.True(result);
     }
 

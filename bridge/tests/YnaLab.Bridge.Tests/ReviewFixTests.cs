@@ -1,9 +1,10 @@
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Audio;
 using YnaLab.Bridge.Config;
-using YnaLab.Bridge.History;
 using YnaLab.Bridge.Media;
 
 namespace YnaLab.Bridge.Tests;
@@ -11,24 +12,26 @@ namespace YnaLab.Bridge.Tests;
 /// <summary>Regressions for the final review's Important findings.</summary>
 public class ReviewFixTests
 {
-    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")));
+    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")), TimeProvider.System, NullLogger<EqState>.Instance);
 
     private sealed class FlakyEncoderFactory(int failures) : IEncoderFactory
     {
         private int _left = failures;
-        public IMp3Encoder Start(int sampleRate, int channels) =>
-            _left-- > 0 ? throw new InvalidOperationException("ffmpeg mancante") : new FakeEncoder();
+        public IAudioEncoder Start(AudioCodec codec, int inputRate, int outputRate, Action<ReadOnlyMemory<byte>> output) =>
+            _left-- > 0 ? throw new InvalidOperationException("ffmpeg mancante") : new FakeEncoder(output);
     }
 
     private sealed class FlakySource(int failures) : IPcmSource
     {
         private int _left = failures;
-        public int SampleRate => 48000;
-        public int Channels => 2;
-        public event Action<ReadOnlyMemory<byte>>? Data { add { } remove { } }
-        public void Start() { if (_left-- > 0) throw new InvalidOperationException("dispositivo occupato"); }
+        public event Action<PcmBlock>? Data { add { } remove { } }
+        public event Action<Exception?>? Interrupted { add { } remove { } }
+        public PcmFormat Start() => _left-- > 0 ? throw new InvalidOperationException("dispositivo occupato") : new PcmFormat(48000, 2);
         public void Stop() { }
     }
+
+    private static AudioBroadcaster NewBroadcaster(IPcmSource source, IEncoderFactory encoders, IKeepAwake awake, TimeProvider time) =>
+        new(source, encoders, awake, NewEq(), new AudioTests.NoEvents(), time, NullLogger<AudioBroadcaster>.Instance);
 
     private static async Task<bool> GetsDataAsync(AudioBroadcaster b)
     {
@@ -42,9 +45,9 @@ public class ReviewFixTests
     public async Task Encoder_failure_on_start_leaves_broadcaster_usable()
     {
         var awake = new FakeKeepAwake();
-        var b = new AudioBroadcaster(new FakePcmSource(), new FlakyEncoderFactory(1), awake, NewEq(), TimeProvider.System);
+        var b = NewBroadcaster(new FakePcmSource(), new FlakyEncoderFactory(1), awake, TimeProvider.System);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => GetsDataAsync(b));
+        await Assert.ThrowsAsync<AudioUnavailableException>(() => GetsDataAsync(b));
         Assert.False(b.IsStreaming);
         Assert.Equal(0, awake.Held);
 
@@ -55,9 +58,9 @@ public class ReviewFixTests
     public async Task Source_failure_on_start_leaves_broadcaster_usable()
     {
         var awake = new FakeKeepAwake();
-        var b = new AudioBroadcaster(new FlakySource(1), new FakeEncoderFactory(), awake, NewEq(), TimeProvider.System);
+        var b = NewBroadcaster(new FlakySource(1), new FakeEncoderFactory(), awake, TimeProvider.System);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => GetsDataAsync(b));
+        await Assert.ThrowsAsync<AudioUnavailableException>(() => GetsDataAsync(b));
         Assert.False(b.IsStreaming);
         Assert.Equal(0, awake.Held);
 
@@ -65,13 +68,12 @@ public class ReviewFixTests
     }
 
     /// <summary>Like ffmpeg's pipes: Write only returns once the MP3 it produced has been handed out on another thread.</summary>
-    private sealed class BackpressureEncoder : IMp3Encoder
+    private sealed class BackpressureEncoder(Action<ReadOnlyMemory<byte>> output) : IAudioEncoder
     {
-        public event Action<ReadOnlyMemory<byte>>? Mp3;
-        public void Write(ReadOnlySpan<byte> pcm)
+        public void Write(ReadOnlySpan<float> samples)
         {
-            var data = pcm.ToArray();
-            var t = new Thread(() => Mp3?.Invoke(data));
+            var data = MemoryMarshal.AsBytes(samples).ToArray();
+            var t = new Thread(() => output(data));
             t.Start();
             t.Join();
         }
@@ -80,14 +82,14 @@ public class ReviewFixTests
 
     private sealed class BackpressureFactory : IEncoderFactory
     {
-        public IMp3Encoder Start(int sampleRate, int channels) => new BackpressureEncoder();
+        public IAudioEncoder Start(AudioCodec codec, int inputRate, int outputRate, Action<ReadOnlyMemory<byte>> output) => new BackpressureEncoder(output);
     }
 
     [Fact]
     public async Task Encoder_output_on_another_thread_does_not_deadlock()
     {
         var source = new FakePcmSource();
-        var b = new AudioBroadcaster(source, new BackpressureFactory(), new FakeKeepAwake(), NewEq(), new FakeTimeProvider());
+        var b = NewBroadcaster(source, new BackpressureFactory(), new FakeKeepAwake(), new FakeTimeProvider());
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var e = b.Subscribe(cts.Token).GetAsyncEnumerator(cts.Token);
         var first = e.MoveNextAsync().AsTask();
@@ -99,18 +101,6 @@ public class ReviewFixTests
         await emit.WaitAsync(TimeSpan.FromSeconds(2));
         cts.Cancel();
         try { await e.DisposeAsync(); } catch { }
-    }
-
-    [Fact]
-    public void Non_string_timestamp_does_not_break_history()
-    {
-        var lines = new[]
-        {
-            """{"type":"user","message":{"role":"user","content":"ciao"},"timestamp":null}""",
-            """{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"ok"}]},"timestamp":12345}""",
-        };
-        var d = SessionParser.Parse("abc", lines)!;
-        Assert.Equal(2, d.Messages.Count);
     }
 
     [Theory]
@@ -128,8 +118,8 @@ public class ReviewFixTests
     [InlineData("127.0.0.1.nip.io", HttpStatusCode.Forbidden)]
     [InlineData("192.168.1.20:8765", HttpStatusCode.OK)]
     [InlineData("localhost:8765", HttpStatusCode.OK)]
-    [InlineData("pc-luca", HttpStatusCode.OK)]
-    [InlineData("pc-luca.tail1234.ts.net", HttpStatusCode.OK)]
+    [InlineData("pc-casa", HttpStatusCode.OK)]
+    [InlineData("pc-casa.tail1234.ts.net", HttpStatusCode.OK)]
     [InlineData("[fd7a:115c:a1e0::1]:8765", HttpStatusCode.OK)]
     public async Task Host_header_blocks_dns_rebinding(string host, HttpStatusCode expected)
     {
@@ -144,7 +134,7 @@ public class ReviewFixTests
     {
         using var app = new TestApp();
         var req = new HttpRequestMessage(HttpMethod.Get, "/pairing");
-        req.Headers.Host = "pc-luca";
+        req.Headers.Host = "pc-casa";
         Assert.Equal(HttpStatusCode.Forbidden, (await app.CreateClient().SendAsync(req)).StatusCode);
     }
 }

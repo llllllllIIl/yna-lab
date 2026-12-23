@@ -8,7 +8,8 @@ public sealed record Finished(string SessionId, bool IsError) : ChatEvent;
 
 public sealed record AgendaItem(string Start, string End, string Title, bool Priority, bool Done);
 
-public sealed record ClaudeRun(string Prompt, string? ResumeSessionId, string WorkingDir, CallMode Mode = CallMode.None, int Screen = 0);
+/// <param name="InCopy">Goes on in a new session that begins like the one to resume, whose file is left alone.</param>
+public sealed record ClaudeRun(string Prompt, string? ResumeSessionId, string WorkingDir, CallMode Mode = CallMode.None, int Screen = 0, bool InCopy = false);
 
 public interface IClaudeRunner
 {

@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using YnaLab.Bridge.Chat;
 
 namespace YnaLab.Bridge.Tests;
@@ -85,6 +86,61 @@ public class ChatHubTests
         Assert.Single(runner.Runs);
     }
 
+    /// <summary>A run that writes its answer, or is stopped, and then takes its time to close, as Claude Code does.</summary>
+    private static FakeRunner SlowToClose(TaskCompletionSource closed) => new()
+    {
+        Behavior = async (run, emit, ct) =>
+        {
+            await emit(new SessionStarted(run.Prompt));
+            if (run.Prompt == "uno") await emit(new Finished("s1", false));
+            if (run.Prompt == "lungo") await Task.Delay(Timeout.Infinite, ct).ContinueWith(_ => { }, TaskScheduler.Default);
+            if (run.Prompt is "uno" or "lungo") await closed.Task;
+            ct.ThrowIfCancellationRequested();
+            if (run.Prompt != "uno") await emit(new Finished("s2", false));
+        },
+    };
+
+    [Theory]
+    [InlineData("uno")]
+    [InlineData("lungo")]
+    public async Task A_message_that_arrives_while_a_run_is_closing_waits_for_it(string first)
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = SlowToClose(closed);
+        using var app = Create(runner);
+        await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
+        await ws.SendAsync(new { type = "user_message", text = first });
+        await ws.ReceiveTypeAsync("started");
+        if (first == "lungo") await ws.SendAsync(new { type = "stop" });
+        else await ws.ReceiveTypeAsync("done");
+
+        await ws.SendAsync(new { type = "user_message", text = "due" });
+        await ws.SendAsync(new { type = "user_message", text = "tre" });
+        Assert.Equal("busy", (await ws.ReceiveAsync()).GetProperty("type").GetString()); // only one waits
+        closed.SetResult();
+        Assert.Equal("due", (await ws.ReceiveTypeAsync("started")).GetProperty("sessionId").GetString());
+        Assert.Equal("s2", (await ws.ReceiveTypeAsync("done")).GetProperty("sessionId").GetString());
+        Assert.Equal(2, runner.Runs.Count);
+    }
+
+    [Fact]
+    public async Task A_phone_that_connects_again_does_not_find_its_old_run_in_the_way()
+    {
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runner = SlowToClose(closed);
+        using var app = Create(runner);
+        var old = await WsClient.ConnectAsync(app, "/ws/chat");
+        await old.SendAsync(new { type = "user_message", text = "lungo" });
+        await old.ReceiveTypeAsync("started");
+        old.Socket.Abort();
+        await runner.Cancelled.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
+        await ws.SendAsync(new { type = "user_message", text = "due" });
+        closed.SetResult();
+        Assert.Equal("started", (await ws.ReceiveAsync()).GetProperty("type").GetString());
+    }
+
     [Fact]
     public async Task Stop_cancels_run()
     {
@@ -137,7 +193,7 @@ public class ChatHubTests
         var dir = Path.Combine(app.Options.ClaudeProjectsDir, "C--progetto");
         Directory.CreateDirectory(dir);
         await File.WriteAllTextAsync(Path.Combine(dir, id + ".jsonl"),
-            JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = "ciao" }, timestamp = "2026-12-19T10:00:00Z" }));
+            JsonSerializer.Serialize(new { type = "user", cwd, message = new { role = "user", content = "ciao" }, timestamp = "2026-12-19T10:00:00Z" }) + "\n");
         await using var ws = await WsClient.ConnectAsync(app, "/ws/chat");
 
         await ws.SendAsync(new { type = "user_message", text = "continua", sessionId = id });
@@ -145,5 +201,36 @@ public class ChatHubTests
 
         Assert.Equal(cwd, runner.Runs.Single().WorkingDir);
         Assert.Equal(id, runner.Runs.Single().ResumeSessionId);
+        Assert.False(runner.Runs.Single().InCopy);
+    }
+
+    [Fact]
+    public async Task A_chat_open_on_the_pc_goes_on_in_a_copy()
+    {
+        using var lab = new ChatLab();
+        var chat = lab.ChatInRealFolder();
+        chat.Human("Ciao");
+        var window = lab.Open(chat, "idle");
+        await using var ws = await WsClient.ConnectAsync(lab.App, "/ws/chat");
+
+        await ws.SendAsync(new { type = "user_message", text = "continua", sessionId = chat.Id });
+        await ws.ReceiveTypeAsync("done");
+        window.Closes();
+        await ws.SendAsync(new { type = "user_message", text = "continua", sessionId = chat.Id });
+        await ws.ReceiveTypeAsync("done");
+
+        Assert.Equal([true, false], lab.Runner.Runs.Select(r => r.InCopy));
+        Assert.All(lab.Runner.Runs, r => Assert.Equal((chat.Id, chat.Cwd), (r.ResumeSessionId, r.WorkingDir)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_a_copy_leaves_the_file_of_the_session_alone(bool inCopy)
+    {
+        var runner = new ClaudeRunner(new BridgeOptions(), new McpSecret("s"), NullLogger<ClaudeRunner>.Instance);
+        var args = runner.BuildArgs(new ClaudeRun("p", "s1", @"C:\w", InCopy: inCopy)).ToList();
+        Assert.Equal("s1", args[args.IndexOf("--resume") + 1]);
+        Assert.Equal(inCopy, args.Contains("--fork-session"));
     }
 }

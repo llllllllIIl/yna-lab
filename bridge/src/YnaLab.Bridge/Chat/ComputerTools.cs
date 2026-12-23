@@ -64,7 +64,9 @@ public sealed class ComputerTools(IScreens screens, IInputInjector input, PhoneF
     }
 
     [McpServerTool(Name = "click"), Description("Clic sul PC nei pixel dell'ultimo screenshot dello schermo. button: left, right, middle; count: 1 o 2.")]
-    public string Click(int x, int y, string button = "left", int count = 1, int screen = 0)
+    public string Click(
+        int x, int y, string button = "left", int count = 1, int screen = 0,
+        [Description("Cosa tocchi, con le parole che si leggono sullo schermo")] string? target = null)
     {
         if (scales.ToScreen(screen, x, y) is not { } p) return NoScreenshot;
         var b = button.ToLowerInvariant() switch { "right" => MouseButton.Right, "middle" => MouseButton.Middle, _ => MouseButton.Left };

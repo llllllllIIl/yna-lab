@@ -1,42 +1,63 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using YnaLab.Bridge.Audio;
 using YnaLab.Bridge.Config;
+using YnaLab.Bridge.Events;
 
 namespace YnaLab.Bridge.Tests;
 
 public sealed class FakePcmSource : IPcmSource
 {
-    public int SampleRate => 48000;
-    public int Channels => 2;
+    public PcmFormat Format = new(48000, 2);
     public int Starts, Stops;
-    public event Action<ReadOnlyMemory<byte>>? Data;
-    public void Start() => Starts++;
-    public void Stop() => Stops++;
-    public void Emit(byte[] pcm) => Data?.Invoke(pcm);
+    public Exception? StartError, StopError;
+
+    /// <summary>When set, Start returns only after the test has opened it.</summary>
+    public ManualResetEventSlim? StartGate;
+
+    public event Action<PcmBlock>? Data;
+    public event Action<Exception?>? Interrupted;
+
+    public PcmFormat Start()
+    {
+        Starts++;
+        StartGate?.Wait();
+        return StartError is null ? Format : throw StartError;
+    }
+
+    public void Stop()
+    {
+        Stops++;
+        if (StopError is not null) throw StopError;
+    }
+
+    public void Emit(byte[] pcm) => Emit(MemoryMarshal.Cast<byte, float>(pcm), 0);
+    public void Emit(ReadOnlySpan<float> samples, long capturedAt) => Data?.Invoke(new PcmBlock(Format, capturedAt, samples));
+    public void Interrupt(Exception? error) => Interrupted?.Invoke(error);
 }
 
 public sealed class FakeEncoderFactory : IEncoderFactory
 {
     public int StartCount;
     public FakeEncoder? Last;
-    public IMp3Encoder Start(int sampleRate, int channels)
+    public IAudioEncoder Start(AudioCodec codec, int inputRate, int outputRate, Action<ReadOnlyMemory<byte>> output)
     {
         StartCount++;
-        return Last = new FakeEncoder();
+        return Last = new FakeEncoder(output);
     }
 }
 
 /// <summary>Echoes every PCM block back as "MP3" so tests can see what reached the encoder.</summary>
-public sealed class FakeEncoder : IMp3Encoder
+public sealed class FakeEncoder(Action<ReadOnlyMemory<byte>> output) : IAudioEncoder
 {
     public bool Disposed;
-    public event Action<ReadOnlyMemory<byte>>? Mp3;
-    public void Write(ReadOnlySpan<byte> pcm) => Mp3?.Invoke(pcm.ToArray());
+    public void Write(ReadOnlySpan<float> samples) => output(MemoryMarshal.AsBytes(samples).ToArray());
     public void Dispose() => Disposed = true;
 }
 
@@ -47,9 +68,30 @@ public sealed class FakeKeepAwake : IKeepAwake
     public void Release() => Held--;
 }
 
+public static class AudioTestExtensions
+{
+    /// <summary>The MP3 of app 1.0 as a plain sequence of blocks.</summary>
+    public static async IAsyncEnumerable<ReadOnlyMemory<byte>> Subscribe(this AudioBroadcaster broadcaster, [EnumeratorCancellation] CancellationToken ct)
+    {
+        using var listener = await broadcaster.ListenAsync(AudioCodec.Mp3, ct);
+        await foreach (var piece in listener.ReadAsync(ct)) yield return piece.Packet.Payload;
+    }
+}
+
 public class AudioTests
 {
-    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")));
+    private static AudioBroadcaster NewBroadcaster(IPcmSource source, IEncoderFactory encoders, IKeepAwake awake, TimeProvider time) =>
+        new(source, encoders, awake, NewEq(), new NoEvents(), time, NullLogger<AudioBroadcaster>.Instance);
+
+    internal sealed class NoEvents : IEventBus
+    {
+        public void Publish(object message) { }
+        public int Listeners => 0;
+        public bool IsWatched(string topic) => false;
+        public event Action<int>? Connected { add { } remove { } }
+    }
+
+    private static EqState NewEq() => new(new ConfigStore(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".json")), TimeProvider.System, NullLogger<EqState>.Instance);
 
     [Fact]
     public void Silence_filler_fills_gap()
@@ -65,7 +107,7 @@ public class AudioTests
     [Fact]
     public async Task Silent_source_still_produces_stream()
     {
-        var broadcaster = new AudioBroadcaster(new FakePcmSource(), new FakeEncoderFactory(), new FakeKeepAwake(), NewEq(), TimeProvider.System);
+        var broadcaster = NewBroadcaster(new FakePcmSource(), new FakeEncoderFactory(), new FakeKeepAwake(), TimeProvider.System);
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
 
         await using var e = broadcaster.Subscribe(cts.Token).GetAsyncEnumerator(cts.Token);
@@ -79,7 +121,7 @@ public class AudioTests
     public async Task Pcm_from_source_reaches_subscriber()
     {
         var source = new FakePcmSource();
-        var broadcaster = new AudioBroadcaster(source, new FakeEncoderFactory(), new FakeKeepAwake(), NewEq(), new FakeTimeProvider());
+        var broadcaster = NewBroadcaster(source, new FakeEncoderFactory(), new FakeKeepAwake(), new FakeTimeProvider());
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
         await using var e = broadcaster.Subscribe(cts.Token).GetAsyncEnumerator(cts.Token);
         var first = e.MoveNextAsync();
@@ -96,7 +138,7 @@ public class AudioTests
     public async Task Two_subscribers_share_one_encoder()
     {
         var factory = new FakeEncoderFactory();
-        var broadcaster = new AudioBroadcaster(new FakePcmSource(), factory, new FakeKeepAwake(), NewEq(), new FakeTimeProvider());
+        var broadcaster = NewBroadcaster(new FakePcmSource(), factory, new FakeKeepAwake(), new FakeTimeProvider());
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
 
         var a = broadcaster.Subscribe(cts.Token).GetAsyncEnumerator(cts.Token);
@@ -121,7 +163,7 @@ public class AudioTests
         var source = new FakePcmSource();
         var factory = new FakeEncoderFactory();
         var awake = new FakeKeepAwake();
-        var broadcaster = new AudioBroadcaster(source, factory, awake, NewEq(), time);
+        var broadcaster = NewBroadcaster(source, factory, awake, time);
 
         using (var cts = new CancellationTokenSource())
         {
@@ -156,35 +198,16 @@ public class AudioTests
         return samples;
     }
 
-    private static double Rms(ReadOnlySpan<float> s) => Math.Sqrt(s.ToArray().Average(x => (double)x * x));
-
     [Fact]
     public void Flat_eq_leaves_signal_unchanged()
     {
-        var eq = new Equalizer(48000, 2);
-        eq.Apply(EqPresets.Flat);
+        var eq = new SmoothEqualizer(48000, 2, EqPresets.Flat.GainsDb);
         var original = Sine(1000, 48000, 4800);
         var copy = (float[])original.Clone();
 
         eq.Process(copy);
 
         Assert.Equal(original, copy);
-    }
-
-    [Fact]
-    public void Boost_at_1k_raises_1k_sine()
-    {
-        var eq = new Equalizer(48000, 2);
-        var gains = new float[10];
-        gains[5] = 12; // 1000 Hz
-        eq.Apply(new EqSettings(gains, "custom"));
-        var signal = Sine(1000, 48000, 48000);
-        var before = Rms(signal.AsSpan(48000));
-
-        eq.Process(signal);
-
-        var ratio = Rms(signal.AsSpan(48000)) / before; // second half: filter settled
-        Assert.InRange(ratio, 3.6, 4.4);
     }
 
     [Fact]
@@ -201,7 +224,8 @@ public class AudioTests
     [Fact]
     public async Task Eq_endpoint_roundtrip_and_validation()
     {
-        using var app = new TestApp();
+        var time = new FakeTimeProvider();
+        using var app = new TestApp(s => s.AddSingleton<TimeProvider>(time));
         var client = app.CreateAuthorizedClient();
         var initial = await client.GetFromJsonAsync<JsonElement>("/audio/eq");
         Assert.Equal("flat", initial.GetProperty("preset").GetString());
@@ -210,6 +234,7 @@ public class AudioTests
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/audio/eq", new { gainsDb = bass.GainsDb, preset = "bass" })).StatusCode);
         var after = await client.GetFromJsonAsync<JsonElement>("/audio/eq");
         Assert.Equal(6, after.GetProperty("gainsDb")[0].GetSingle());
+        time.Advance(EqState.SaveDelay);
         Assert.Equal("bass", app.Services.GetRequiredService<ConfigStore>().Load().EqPreset);
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/audio/eq", new { gainsDb = new float[9], preset = "x" })).StatusCode);

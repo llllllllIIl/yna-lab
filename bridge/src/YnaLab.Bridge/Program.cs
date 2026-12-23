@@ -37,12 +37,7 @@ builder.Services.AddSingleton<PairingService>();
 builder.Services.TryAddSingleton<INetworkAdapters, WindowsNetworkAdapters>();
 builder.Services.TryAddSingleton<ISystemStats, WindowsSystemStats>();
 builder.Services.TryAddSingleton<ISystemActions, WindowsSystemActions>();
-builder.Services.TryAddSingleton<IPcmSource, WasapiLoopbackSource>();
-builder.Services.TryAddSingleton<IEncoderFactory, FfmpegEncoderFactory>();
-builder.Services.TryAddSingleton<IKeepAwake, WindowsKeepAwake>();
-builder.Services.AddSingleton<EqState>();
-builder.Services.AddSingleton<AudioBroadcaster>();
-builder.Services.AddSingleton<IStreamingState>(sp => sp.GetRequiredService<AudioBroadcaster>());
+builder.Services.AddAudio();
 builder.Services.AddSingleton<ShutdownState>();
 builder.Services.AddSingleton<SleepRequest>();
 builder.Services.AddSingleton<PhoneLogStore>();
@@ -58,13 +53,16 @@ builder.Services.TryAddSingleton<IVolumeController, WindowsVolumeController>();
 if (!builder.Environment.IsEnvironment("Testing")) builder.Services.AddHostedService<AdMuteWatcher>();
 builder.Services.AddSingleton(McpSecret.Create());
 builder.Services.AddSingleton<PermissionBroker>();
-builder.Services.AddMcpServer().WithHttpTransport().WithTools([typeof(ApprovalTool), typeof(ComputerTools), .. CallModule.Tools]);
+builder.Services.AddMcpServer().WithHttpTransport(o => o.ConfigureSessionOptions = CallModule.ChooseTools).WithTools([typeof(ApprovalTool), typeof(ComputerTools), .. CallModule.Tools]);
 builder.Services.AddSingleton<ScreenshotScales>();
 builder.Services.AddSingleton<PhoneFrameStore>();
 builder.Services.AddSingleton<ChatHub>();
-builder.Services.AddSingleton(sp => new SessionRepository(sp.GetRequiredService<BridgeOptions>().ClaudeProjectsDir));
+builder.Services.AddSingleton<SessionRepository>();
+builder.Services.AddSingleton<PcState>();
+builder.Services.TryAddSingleton<IPcState>(sp => sp.GetRequiredService<PcState>());
 builder.Services.AddEvents();
 builder.Services.AddChats();
+if (!builder.Environment.IsEnvironment("Testing")) builder.Services.FollowChanges();
 builder.Services.AddVoices();
 builder.Services.AddCalls();
 builder.WebHost.UseUrls($"http://0.0.0.0:{startupOptions.Port}", $"http://[::]:{startupOptions.Port}");
@@ -74,8 +72,7 @@ await app.Services.GetRequiredService<ConfigStore>().OpenAsync();
 _ = app.Services.GetRequiredService<ISystemStats>(); // start sampling now, not at the first /status
 
 app.UseMiddleware<AuthMiddleware>();
-// A phone that disappears (no more Wi-Fi, app suspended) is noticed within 25 seconds.
-app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(10), KeepAliveTimeout = TimeSpan.FromSeconds(15) });
+app.UsePhoneSockets();
 
 var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
               ?? typeof(Program).Assembly.GetName().Version?.ToString() ?? "0";

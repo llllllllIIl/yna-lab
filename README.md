@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/llllllllIIl/yna-lab/actions/workflows/ios.yml"><img alt="iPhone app" src="https://github.com/llllllllIIl/yna-lab/actions/workflows/ios.yml/badge.svg"></a>
+  <a href="https://github.com/llllllllIIl/yna-lab/actions/workflows/bridge.yml"><img alt="PC bridge" src="https://github.com/llllllllIIl/yna-lab/actions/workflows/bridge.yml/badge.svg"></a>
   <img alt="iOS 26" src="https://img.shields.io/badge/iOS-26-00D2FF?logo=apple&logoColor=white">
   <img alt="SwiftUI" src="https://img.shields.io/badge/SwiftUI-Swift%206-8B5CF6?logo=swift&logoColor=white">
   <img alt=".NET 10" src="https://img.shields.io/badge/PC-.NET%2010-00D2FF?logo=dotnet&logoColor=white">
@@ -17,12 +18,22 @@ and a voice call with Claude that sees the screen and uses it for you.</p>
 
 ---
 
+<p align="center">
+  <a href="docs/screenshots/calls.webp"><img src="docs/screenshots/calls.webp" width="18%" alt="Calls: call Claude on the PC or from the phone"></a>
+  <a href="docs/screenshots/pc.webp"><img src="docs/screenshots/pc.webp" width="18%" alt="PC: status, live screen and actions"></a>
+  <a href="docs/screenshots/screen.webp"><img src="docs/screenshots/screen.webp" width="18%" alt="The PC's screen used from the phone, with the trackpad"></a>
+  <a href="docs/screenshots/music.webp"><img src="docs/screenshots/music.webp" width="18%" alt="Music: remote for the PC's Spotify"></a>
+  <a href="docs/screenshots/alarms.webp"><img src="docs/screenshots/alarms.webp" width="18%" alt="Alarms that ring like a call"></a>
+</p>
+
+<p align="center"><sub>The app in the iPhone simulator, with a pretend PC and made-up data. The interface is in Italian.</sub></p>
+
 ## Features
 
 | | |
 |---|---|
 | **PC** | Live PC status (CPU, RAM, GPU, latency), shut down / lock / sleep in one tap, and your **PC screen on the phone**: tap, drag, scroll, type. Use any desktop app from there, including the Claude desktop app. |
-| **Call Claude** | Talk to Claude out loud and hear the answer, with **your own photo as a talking avatar** (it stays on the phone). *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Every action needs your spoken **"yes"**. |
+| **Call Claude** | Talk to Claude out loud and hear the answer, with **your own photo as a talking avatar** (it stays on the phone). *PC mode*: Claude sees the screen and clicks for you. *Phone mode*: Claude sees the iPhone (screen recording) and guides you. Claude looks and reads on its own; before clicking, typing, running a command or changing a file it waits for your spoken **"yes"** ([exceptions](#how-it-works)). |
 | **Agenda** | Your day on a timeline, priorities, animated check-offs. Claude gets it as context when you call. |
 | **Call alarms** | System alarms (AlarmKit) that ring even in silent mode. **Answer** and Claude gives you a morning briefing: today's agenda, a recap of yesterday's Claude chats, or a few headlines. |
 | **Photos** | Clean up your camera roll Tinder-style: swipe left to delete, right to keep, undo, and a trash you confirm once. |
@@ -62,7 +73,10 @@ flowchart LR
 ```
 
 - **PC bridge** (`bridge/`): a windowless .NET program that starts with Windows. It only accepts the home network and Tailscale, and only phones paired with a one-time code.
-- **Claude Code** runs on the PC with your Claude subscription: it can read on its own, but **everything else goes through Allow/Deny** on the phone, which says exactly what will happen ("Left click at 640,360", "Type: «…»").
+- **Claude Code** runs on the PC with your Claude subscription.
+  - **Without asking** it can read and search files, take screenshots and, in the morning briefing only, search the web. Claude Code's own rules also let through read-only commands (such as `ls`), a set of documentation websites, its own notes, and whatever you already allowed in its settings on the PC.
+  - **Clicks, keys, typing, scrolling, any other command and file changes wait for your spoken yes.** The question is short ("Can I type some text?"); the phone's screen shows the request in full: the point to click, the whole text or command, the file and its new content.
+  - The answer must be all yes ("yes", "yes, go ahead"). After a question or an unclear answer the app asks once more, then it means no; so does no answer within 2 minutes.
 - **iPhone app** (`ios/`): SwiftUI for iOS 26, built here by GitHub Actions and installed with AltStore (free Apple ID, automatic 7-day refresh).
 
 ## Setup
@@ -77,7 +91,11 @@ flowchart LR
 dotnet test bridge          # bridge: xUnit tests
 ```
 
-The app is built and tested on every push (`.github/workflows/ios.yml`): XcodeGen → simulator tests → `YNALab.ipa` in the **latest** release.
+The same tests run on Windows for every push and pull request that touches the bridge (`.github/workflows/bridge.yml`).
+
+The app is built and tested on every push that touches it (`.github/workflows/ios.yml`): XcodeGen → simulator tests → `YNALab.ipa` in the **latest** release.
+
+**Use of AI:** I built this project with Claude Code. I decided what it should do; the AI wrote much of the code, the tests and these docs.
 
 | Folder | Contents |
 |---|---|

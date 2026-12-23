@@ -21,7 +21,7 @@ public static class ApprovalTool
         PermissionBroker broker,
         CancellationToken ct)
     {
-        var allowed = await broker.RequestAsync(tool_name, ToolSummary.Of(tool_name, input), ct);
+        var allowed = await broker.RequestAsync(tool_name, ToolSummary.ForApproval(tool_name, input), ct);
         var result = allowed
             ? new JsonObject { ["behavior"] = "allow", ["updatedInput"] = JsonNode.Parse(input.GetRawText()) }
             : new JsonObject { ["behavior"] = "deny", ["message"] = "Negato dall'utente sul telefono" };
