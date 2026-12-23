@@ -2,6 +2,7 @@ name: PC bridge
 
 on:
   push:
+    branches-ignore: ["try/**"]
     paths: ["bridge/**", ".github/workflows/bridge.yml"]
   pull_request:
     paths: ["bridge/**", ".github/workflows/bridge.yml"]
