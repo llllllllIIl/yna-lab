@@ -35,19 +35,24 @@ If you already installed them from the Microsoft Store, uninstall those first.
 
 ## 5. Install YNA Lab
 
-1. On the iPhone open in Safari: <https://github.com/llllllllIIl/yna-lab/releases/latest>
-2. Tap **YNALab.ipa** and download it (it goes to Files → Downloads).
-3. Open **AltStore** → **My Apps** tab → **+** at the top left → choose `YNALab.ipa`.
-4. Wait until it finishes: YNA Lab appears on the Home Screen.
+1. On the iPhone open this link in Safari and choose AltStore:
+   <https://altstore.io/source/raw.githubusercontent.com/llllllllIIl/yna-lab/altstore/apps.json>
+   (or in AltStore: **Sources** → **+** → paste `https://raw.githubusercontent.com/llllllllIIl/yna-lab/altstore/apps.json`).
+2. In the source open **YNA Lab** and tap **Get**.
+3. If AltStore asks about **app extensions**, choose **Keep**: without the extension Claude cannot see the iPhone's screen.
 
-For a new version: same steps 1–3 (AltStore updates it and keeps your data).
+New versions then appear in AltStore under **My Apps** → **Update**, and in YNA Lab's settings.
+
+**Already have YNA Lab from a downloaded `.ipa`?** Do not delete it: add the source and install over it once.
+Appointments, alarms and the pairing stay.
 
 ## 6. First launch
 
-1. Open YNA Lab: it asks for the **PC address** and the **code**.
-2. On the PC open <http://localhost:8765/pairing>: the 6-digit code is there.
-3. PC address: in PowerShell run `ipconfig` and take the **IPv4 Address** (e.g. `192.168.1.20`).
-4. Allow what the iPhone asks: local network, alarms, microphone, speech recognition.
+1. On the PC open <http://localhost:8765/pairing>.
+2. Open YNA Lab, turn on the camera and frame the code. You can also type the PC's address and the 6 digits under the code.
+3. Allow the **local network** when the iPhone asks: without it the app cannot reach the PC.
+
+The other permissions are asked when they are needed; Settings → Permissions in the app shows them all.
 
 ## 7. Automatic refresh (every 7 days)
 
@@ -60,11 +65,16 @@ AltStore → My Apps shows the days left. If it expires, open AltStore near the 
 
 ## 8. Away from home (optional): Tailscale
 
-Install **Tailscale** on the PC and the iPhone with the same account. In YNA Lab use the PC's Tailscale name
-(e.g. `my-pc`) as the address. Chat, screen and music then work on mobile data too, without exposing the PC to the internet.
+Install **Tailscale** on the PC and the iPhone with the same account. YNA Lab learns the PC's Tailscale address by itself
+the next time it connects at home; away from home everything works on mobile data too, without exposing the PC to the internet.
+
+- In the Tailscale app on the iPhone turn on **VPN On Demand**, so that it is on when you need it.
+- PC connected to the iPhone's hotspot: with a **USB cable** some iPhones do not let the two see each other. Use the hotspot over Wi-Fi, or Tailscale.
 
 ## Troubleshooting
 
-- **"PC Offline"**: is the PC on? Is the bridge running (open <http://localhost:8765/health> on the PC)? Same Wi-Fi?
+- **The PC does not answer**: is it on? Is the bridge running (open <http://localhost:8765/health> on the PC)? Same Wi-Fi?
 - **The app no longer opens**: 7 days passed without a refresh → AltStore → Refresh All with the PC on.
-- **The alarm doesn't ring**: Settings → YNA Lab → Alarms must be allowed.
+- **The alarm doesn't ring**: Settings → Permissions in the app says whether alarms are allowed.
+- **Claude's voice sounds robotic**: Settings → Voice → download the natural voices (on the PC).
+- **Anything else**: Settings → About → **Send to the PC** puts the app's log in `C:\Users\<you>\YnaLab\logs`.

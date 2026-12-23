@@ -32,17 +32,19 @@ The script:
 
 ## 3. Pair the phone
 
-1. On the PC open `http://localhost:8765/pairing`: a 6-digit code is shown.
-2. Find the PC address: `ipconfig` in PowerShell, **IPv4 Address** of your Wi-Fi or Ethernet (e.g. `192.168.1.20`).
-3. Enter address and code in the YNA Lab app. The code changes after every pairing.
+1. On the PC open `http://localhost:8765/pairing`: it shows a QR code and, under it, 6 digits.
+2. Frame the QR code with the YNA Lab app. Without the camera: type the PC's address (`ipconfig` in PowerShell, **IPv4 Address**) and the 6 digits.
+
+The code changes after every pairing and every 10 minutes.
 
 ## 4. Away from home (optional): Tailscale
 
-Install **Tailscale** (free) on the PC and the iPhone, sign in with the same account on both, and in the app
-use the PC's Tailscale name instead of the home IP. No port is opened to the internet.
+Install **Tailscale** (free) on the PC and the iPhone, sign in with the same account on both. The app finds the
+Tailscale address by itself the next time it reaches the PC. No port is opened to the internet.
 
 Tailscale also encrypts the connection. With the home IP it is not encrypted: somebody on the same Wi-Fi could read it
-and use the PC. On a network you share with people you do not trust, use the Tailscale name at home too.
+and use the PC. On a network you share with people you do not trust, pair with the Tailscale name and remove the other addresses
+in the app (Settings → PC).
 
 ## Good to know
 
@@ -50,7 +52,7 @@ and use the PC. On a network you share with people you do not trust, use the Tai
 - During a call Claude can read files and look at the screen on its own; commands, edits and clicks wait for
   your spoken **yes** (the few exceptions are in the [README](../README.md#how-it-works)). No answer within 2 minutes means no.
 - New chats work in the folder `C:\Users\<you>\AssistenteiPhone`.
-- Streamed music is the whole PC's audio, 2–4 seconds behind. The equalizer only changes what the phone plays.
+- Streamed music is the whole PC's sound, with a short delay. The equalizer only changes what the phone plays.
 - During Spotify ads the bridge mutes Spotify and unmutes it afterwards (can be turned off in the app).
 - Log: `C:\Users\<you>\YnaLab\logs\bridge.log`.
 
