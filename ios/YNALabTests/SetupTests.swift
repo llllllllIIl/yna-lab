@@ -6,7 +6,7 @@ final class PairingTests: XCTestCase {
     private let link = PairingLink(text: "ynalab://pair?v=1&id=abc&name=PC-Casa&code=123456&p=8765&h=192.168.1.20&h=100.101.102.103")!
     private var asked: [(hosts: [String], code: String, id: String?)] = []
 
-    private func pairing(_ address: String = "", answer: @escaping () throws -> String = { "PC-Casa" }) -> Pairing {
+    private func start(_ address: String = "", answer: @escaping () throws -> String = { "PC-Casa" }) -> Pairing {
         Pairing(address: address) { [weak self] hosts, code, id in
             self?.asked.append((hosts.map(\.host), code, id))
             return try answer()
@@ -18,7 +18,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testACodeReadWaitsForAYes() async {
-        let pairing = pairing()
+        let pairing = start()
         pairing.read(link)
         XCTAssertEqual(pairing.step, .found(link))
         XCTAssertTrue(asked.isEmpty)
@@ -30,7 +30,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testTheSixthDigitStarts() async {
-        let pairing = pairing("192.168.1.20")
+        let pairing = start("192.168.1.20")
         for digits in ["1", "12", "123", "1234", "12345"] { pairing.code = digits }
         XCTAssertFalse(pairing.isJoining)
         pairing.code = "123456"
@@ -40,7 +40,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAPastedCodeIsCleaned() async {
-        let pairing = pairing("pc-casa")
+        let pairing = start("pc-casa")
         pairing.code = " 123 456 7"
         XCTAssertEqual(pairing.code, "123456")
         await settle(pairing)
@@ -48,7 +48,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAWrongCodeIsToldAndForgottenAtTheNextDigit() async {
-        let pairing = pairing("192.168.1.20") { throw BridgeError.wrongCode }
+        let pairing = start("192.168.1.20") { throw BridgeError.wrongCode }
         pairing.code = "654321"
         await settle(pairing)
         guard case .code = pairing.problem else { return XCTFail("\(String(describing: pairing.problem))") }
@@ -58,7 +58,7 @@ final class PairingTests: XCTestCase {
     }
 
     func testAnAddressThatIsNotOne() {
-        let pairing = pairing("192.168.1.20 cucina")
+        let pairing = start("192.168.1.20 cucina")
         pairing.code = "123456"
         guard case .address = pairing.problem else { return XCTFail() }
         XCTAssertTrue(asked.isEmpty)

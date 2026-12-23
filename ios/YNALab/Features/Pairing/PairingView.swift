@@ -114,7 +114,9 @@ private struct PairingPage: View {
                 .disabled(!pairing.canJoin || pairing.isJoining)
         }
         .onChange(of: pairing.isJoining) { _, isJoining in
-            if isJoining { (isInAddress, isInCode) = (false, false) }
+            guard isJoining else { return }
+            isInAddress = false
+            isInCode = false
         }
     }
 

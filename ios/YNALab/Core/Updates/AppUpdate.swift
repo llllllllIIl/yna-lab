@@ -18,7 +18,7 @@ final class Updates {
     /// When the signature of a free Apple ID ends: after that the app does not open until AltStore signs it again.
     let signedUntil: Date?
 
-    static let source = URL(string: "https://raw.githubusercontent.com/llllllllIIl/yna-lab/altstore/apps.json")!
+    nonisolated static let source = URL(string: "https://raw.githubusercontent.com/llllllllIIl/yna-lab/altstore/apps.json")!
     private static let pace: TimeInterval = 6 * 3600
     private static let key = "updateChecked"
 
