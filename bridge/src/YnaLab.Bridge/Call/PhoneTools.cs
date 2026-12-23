@@ -124,7 +124,10 @@ internal sealed class PhoneTools(CurrentCall current)
         if (!answer.Ok) return Failed(answer, CheckAlarms);
         if (Json.Text(answer.Result, "id") is not { } id) return Reply.Text("Fatto.");
         call.Memory.Remember(new AlarmClock(id, hour, minute, days, Material.Line(label, 80), true));
-        return Reply.Text($"Fatto (id {id}).");
+        // Without days it rings at the next 07:30, that may be today: Claude says which one to the user.
+        var today = TimeOnly.FromDateTime(call.Memory.Now.DateTime) < new TimeOnly(hour, minute);
+        var once = days.Length == 0 ? $" Suona {(today ? "oggi" : "domani")} alle {hour:00}:{minute:00}, una volta sola." : "";
+        return Reply.Text($"Fatto (id {id}).{once}");
     }
 
     [McpServerTool(Name = "alarm_set_enabled"), Description("Accende o spegne una sveglia.")]

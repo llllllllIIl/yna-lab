@@ -21,8 +21,6 @@ public sealed class BridgeOptions
 
     public string ClaudePath { get; init; } = "claude";
 
-    public bool AdMute { get; init; } = true;
-
     public string ConfigPath => Path.Combine(DataDir, "config.json");
 
     public string LogDir => Path.Combine(DataDir, "logs");
