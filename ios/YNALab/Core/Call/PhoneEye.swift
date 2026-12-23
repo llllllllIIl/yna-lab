@@ -10,7 +10,7 @@ final class PhoneEye {
     private let client: @MainActor () -> BridgeClient
     private var sight = CallScene.Sight.none
     private var receiver: FrameReceiver?
-    private var camera: CallCamera?
+    private(set) var camera: CallCamera?
     private var isSeen = false
     private var isSending = false
     /// The newest picture that waits for the one before to be sent; older ones are useless.

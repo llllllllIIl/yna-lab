@@ -1,4 +1,4 @@
-@preconcurrency import AVFAudio
+@preconcurrency import AVFoundation
 import UIKit
 
 /// A call while it lasts: takes what happens to `CallMachine` and does what the machine says.
@@ -148,6 +148,7 @@ final class LiveCall {
     /// The PC answers again, perhaps from another address.
     func connectionIsBack() { link.tryNow() }
 
+    var camera: AVCaptureSession? { eye.camera?.session }
     var claudeLevel: Double { sound.output.mouthLevel() }
     var userLevel: Double { ear.level }
 

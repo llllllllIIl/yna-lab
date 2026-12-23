@@ -25,7 +25,7 @@ enum FromPC: Equatable, Sendable {
     case noAudio(String)
     case question(Question)
     case resolved(id: String, outcome: CallScene.Approval.Outcome)
-    case request(id: String, op: String, args: JSONValue, expiresAt: Date?)
+    case request(id: String, op: String, args: JSONValue)
     case showChat(String, image: String?)
     case turnEnd(Outcome, error: String?, text: String?)
     case ended(String?)
@@ -112,7 +112,7 @@ enum FromPC: Equatable, Sendable {
             case "no_audio": id.map(FromPC.noAudio)
             case "permission_request": ask.value.map(FromPC.question)
             case "permission_resolved": id.map { FromPC.resolved(id: $0, outcome: FromPC.outcome(outcome)) }
-            case "phone_request": id.flatMap { id in op.map { FromPC.request(id: id, op: $0, args: args ?? [:], expiresAt: FromPC.date(expiresAt)) } }
+            case "phone_request": id.flatMap { id in op.map { FromPC.request(id: id, op: $0, args: args ?? [:]) } }
             case "show_chat": chatId.map { FromPC.showChat($0, image: image) }
             case "turn_end": .turnEnd(Outcome(rawValue: outcome ?? "") ?? .done, error: error, text: text)
             case "ended": .ended(text)

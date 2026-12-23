@@ -113,6 +113,7 @@ final class CallMachineTests: XCTestCase {
     func testAnErrorInItalianIsSaid() {
         var call = Rehearsal()
         call.user("ciao")
+        call.pc(.heard("id1"))
         call.pc(.turnEnd(.error, error: "limit", text: "Hai finito l'uso di Claude per ora: riprende alle 14."))
         XCTAssertEqual(call.spoken.map(\.text), ["Hai finito l'uso di Claude per ora: riprende alle 14."])
         XCTAssertEqual(call.machine.scene.state, .listening)
@@ -319,6 +320,15 @@ final class CallMachineTests: XCTestCase {
         XCTAssertEqual(call.sent, [.permission(id: "q1", allow: true), .permission(id: "q2", allow: false)])
     }
 
+    func testTheTimeToAnswerDoesNotDependOnTheClockOfThePC() throws {
+        for (seconds, expected) in [(-3600.0, 120.0), (3600, 120), (60, 60)] {
+            var call = Rehearsal()
+            call.pc(Rehearsal.question("q1", seconds: seconds))
+            let approval = try XCTUnwrap(call.machine.scene.approval)
+            XCTAssertEqual(approval.expiresAt.timeIntervalSince(approval.askedAt), expected, accuracy: 1)
+        }
+    }
+
     func testAnExpiredQuestionIsClosed() {
         var call = Rehearsal()
         call.pc(Rehearsal.question())
@@ -398,7 +408,7 @@ final class CallMachineTests: XCTestCase {
     func testAnswersAndResultsLostWithTheLineAreSentAgain() {
         var call = Rehearsal()
         call.pc(Rehearsal.question())
-        call.pc(.request(id: "r1", op: "agenda_list", args: [:], expiresAt: nil))
+        call.pc(.request(id: "r1", op: "agenda_list", args: [:]))
         call.happens(.linkLost)
         call.happens(.answer(true))
         call.happens(.result(id: "r1", .done([:])))
@@ -410,9 +420,9 @@ final class CallMachineTests: XCTestCase {
 
     func testTheSameRequestIsDoneOnce() {
         var call = Rehearsal()
-        call.pc(.request(id: "r1", op: "agenda_add", args: ["title": "Dentista"], expiresAt: nil))
+        call.pc(.request(id: "r1", op: "agenda_add", args: ["title": "Dentista"]))
         call.happens(.result(id: "r1", .done(["id": "a1"])))
-        call.pc(.request(id: "r1", op: "agenda_add", args: ["title": "Dentista"], expiresAt: nil))
+        call.pc(.request(id: "r1", op: "agenda_add", args: ["title": "Dentista"]))
         XCTAssertEqual(call.effects.filter { if case .perform = $0 { true } else { false } }.count, 1)
         XCTAssertEqual(call.sent.count, 2)
     }

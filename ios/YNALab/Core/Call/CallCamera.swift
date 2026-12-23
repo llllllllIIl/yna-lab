@@ -5,7 +5,7 @@ import UIKit
 
 /// The iPhone's camera as Claude's eye.
 final class CallCamera: NSObject, @unchecked Sendable {
-    private let session = AVCaptureSession()
+    let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "call.camera", qos: .userInitiated)
     private let handler: @MainActor @Sendable (Data?) -> Void
     private let shrinker = PictureShrinker()

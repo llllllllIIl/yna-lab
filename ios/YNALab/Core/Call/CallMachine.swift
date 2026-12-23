@@ -264,7 +264,7 @@ struct CallMachine {
         case .sentence(let id, let text): sentence(id, text)
         case .question(let question): asks(question)
         case .resolved(let id, let outcome): resolved(id, outcome)
-        case .request(let id, let op, let args, let expiresAt): request(id, op, args, expiresAt)
+        case .request(let id, let op, let args): request(id, op, args)
         case .showChat(let chat, let image):
             guard deaf == .no else { return }
             if scene.card?.chat != chat { scene.card = CallScene.ChatCard(chat: chat, images: []) }
@@ -284,6 +284,7 @@ struct CallMachine {
         let away = now - linkSince
         link = .online
         linkSince = now
+        if !resumed { activity = nil }
         effects.append(.log("ready", ["resumed": "\(resumed)", "after": Self.seconds(away)]))
         if first {
             scene.startedAt = Now.date
@@ -303,10 +304,7 @@ struct CallMachine {
             }
         }
         saidItIsGone = false
-        if !resumed {
-            deaf = .no
-            activity = nil
-        }
+        if !resumed { deaf = .no }
         // Questions: the PC knows which ones are still open.
         for i in requests.indices where requests[i].isOpen && !approvals.contains(where: { $0.id == requests[i].approval.id }) {
             close(i, .cancelled)
@@ -388,14 +386,14 @@ struct CallMachine {
         }
     }
 
-    private mutating func request(_ id: String, _ op: String, _ args: JSONValue, _ expiresAt: Date?) {
+    /// The PC takes back by itself what it no longer waits for: comparing clocks here would drop good requests.
+    private mutating func request(_ id: String, _ op: String, _ args: JSONValue) {
         if let known = results[id] {
             // Asked again after a drop: the same answer, never the same action twice.
             if let value = known.0 { effects.append(.send(.result(id: id, value))) }
             return
         }
         results[id] = (nil, now)
-        if let expiresAt, expiresAt < Date() { return }
         effects.append(.perform(id: id, op: op, args: args))
     }
 
@@ -649,8 +647,9 @@ struct CallMachine {
         dropFillers()
         activity = nil
         saidSomething = true
-        // The clocks of the PC and of the phone may differ a little; the PC has the last word.
-        let left = max(20, question.expiresAt.timeIntervalSinceNow)
+        // The clocks of the PC and of the phone may differ: a time that makes no sense becomes the two minutes the PC gives.
+        let remaining = question.expiresAt.timeIntervalSinceNow
+        let left = (20...130).contains(remaining) ? remaining : 120
         let approval = CallScene.Approval(id: question.id, question: question.question, details: question.details, needsButton: question.isHighRisk,
                                           askedAt: Now.date, expiresAt: Now.date.addingTimeInterval(left))
         requests.append(Request(approval: approval, sentence: question.sentence))

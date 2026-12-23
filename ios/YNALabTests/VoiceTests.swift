@@ -162,6 +162,12 @@ final class VoiceMessagesTests: XCTestCase {
         XCTAssertNotNil(FromPC.date("2026-12-22T09:43:00.123+01:00"))
     }
 
+    func testARequestIsReadWhateverTheClockOfThePC() throws {
+        let message = try parse(#"{"type":"phone_request","seq":9,"id":"r1","op":"app_open","args":{"section":"alarms"},"expiresAt":"2020-01-01T00:00:00Z"}"#)
+        guard case .request(let id, let op, let args)? = message?.message else { return XCTFail("not a request") }
+        XCTAssertEqual([id, op, args["section"]?.string], ["r1", "app_open", "alarms"])
+    }
+
     func testOnlyChangesOfTheContextTravel() {
         var context = CallContext(sight: .pc(1), chat: "c1", agenda: [["id": "a1"]])
         let now = Date()
