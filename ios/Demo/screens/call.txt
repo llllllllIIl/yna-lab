@@ -7,6 +7,8 @@ call-speaking-photo | 5 | | -open call/pc -step speaking-photo
 call-approval       | 5 | | -open call/pc -step approval
 call-approval-details | 5 | | -open call/pc -step approval-details
 call-approval-long  | 5 | | -open call/pc -step approval-long
+call-large-approval | 5 | | -open call/pc -step approval -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+call-large-phone    | 4 | | -open call/phone -step phone -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
 call-approval-button | 4 | | -open call/pc -step approval-button
 call-expired        | 4 | | -open call/pc -step expired
 call-allowed        | 4 | | -open call/pc -step allowed

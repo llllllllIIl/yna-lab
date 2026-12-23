@@ -94,6 +94,7 @@ struct BannerView: View {
             }
             Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity)
         .animation(Theme.Motion.panel, value: banners.current?.id)
     }
 }

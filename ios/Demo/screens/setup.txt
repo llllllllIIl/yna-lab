@@ -3,6 +3,7 @@ setup-pairing          | 4  |               | -open pairing -pc none
 setup-found            | 5  |               | -open pairing -pc none -step scan
 setup-joined           | 6  |               | -open pairing -pc none -step join
 setup-pairing-large    | 4  |               | -open pairing -pc none -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
+setup-pairing-largest  | 4  |               | -open pairing -pc none -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
 settings-home          | 5  |               | -open settings/home
 settings-home-update   | 5  |               | -open settings/home -step update
 settings-home-away     | 14 |               | -open settings/home -pc off

@@ -7,3 +7,5 @@ agenda-month    | 3 | | -open agenda -step month
 agenda-event    | 3 | | -open agenda -step event
 agenda-repeated | 3 | | -open agenda -step repeated
 agenda-new      | 3 | | -open agenda/new
+agenda-large    | 3 | | -open agenda -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+agenda-large-event | 3 | | -open agenda -step event -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM

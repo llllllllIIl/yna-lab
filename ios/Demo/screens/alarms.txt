@@ -7,4 +7,6 @@ alarms-edit      | 3 | | -open alarms -step edit
 alarms-new       | 3 | | -open alarms/new
 alarms-ringtones | 3 | | -open alarms -step ringtones
 alarms-ringing   | 3 | | -open alarms/ringing
+alarms-large     | 3 | | -open alarms -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
+alarms-large-ringing | 3 | | -open alarms/ringing -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityM
 alarms-settings  | 3 | | -open settings/alarms

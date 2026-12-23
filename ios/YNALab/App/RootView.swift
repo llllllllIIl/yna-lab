@@ -11,7 +11,9 @@ struct RootView: View {
 
     var body: some View {
         @Bindable var router = router
-        ZStack {
+        // From the corner and not from the centre: a page is measured with no width while it comes in, and with very large
+        // text it stayed where that put it, half a screen to the right.
+        ZStack(alignment: .topLeading) {
             Backdrop()
             sections
             if let cover = router.cover {
@@ -48,7 +50,7 @@ struct RootView: View {
 
     private var sections: some View {
         // On each piece: a piece that says "not hidden" counts more than what is around it.
-        ZStack {
+        ZStack(alignment: .topLeading) {
             ForEach(AppTab.allCases) { tab in
                 if router.opened.contains(tab) {
                     let isInFront = router.tab == tab
