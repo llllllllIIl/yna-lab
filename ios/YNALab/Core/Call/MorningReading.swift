@@ -2,14 +2,14 @@ import Foundation
 
 /// The day in a few sentences, for the morning when the PC does not answer and the phone speaks by itself.
 enum MorningReading {
-    /// `agenda` as `AgendaStore.forClaude` gives it: "start" and "end" are local times without a zone.
+    /// `agenda` as `AgendaStore.forClaude` gives it: "start" and "end" are local times without a zone, or days for what lasts all day.
     static func sentences(_ agenda: [JSONValue], now: Date, calendar: Calendar = .current) -> [String] {
-        let today = agenda.compactMap(Event.init).filter { !$0.isDone && calendar.isDate($0.start, inSameDayAs: now) && ($0.end ?? $0.start) >= now }.sorted { $0.start < $1.start }
+        let today = agenda.compactMap(Event.init).filter { $0.isStill(on: now, calendar) }.sorted { ($0.isAllDay ? 1 : 0, $0.start) < ($1.isAllDay ? 1 : 0, $1.start) }
         var said = [greeting(calendar.component(.hour, from: now)), "Il PC non risponde, quindi ti leggo io la giornata."]
         guard !today.isEmpty else { return said + ["Oggi non hai impegni in agenda. Buona giornata."] }
         said.append(today.count == 1 ? "Oggi hai un impegno." : "Oggi hai \(count(today.count)) impegni.")
         for (index, event) in today.prefix(6).enumerated() {
-            let when = event.start <= now ? "Adesso" : (index == 0 ? "" : index % 2 == 1 ? "Poi " : "Dopo, ") + time(event.start, calendar)
+            let when = event.isAllDay ? "Per tutto il giorno" : event.start <= now ? "Adesso" : (index == 0 ? "" : index % 2 == 1 ? "Poi " : "Dopo, ") + time(event.start, calendar)
             said.append("\(capitalized(when)): \(event.title)\(event.isImportant ? ", è importante" : "").")
         }
         if today.count > 6 { said.append("Gli altri li trovi in agenda.") }
@@ -48,9 +48,11 @@ enum MorningReading {
         let end: Date?
         let isImportant: Bool
         let isDone: Bool
+        let isAllDay: Bool
 
         init?(_ value: JSONValue) {
-            guard let title = value["title"]?.string, let start = Self.date(value["start"]?.string) else { return nil }
+            guard let title = value["title"]?.string, let text = value["start"]?.string, let start = Self.date(text) else { return nil }
+            isAllDay = !text.contains("T")
             self.title = title
             self.start = start
             end = Self.date(value["end"]?.string)
@@ -58,12 +60,18 @@ enum MorningReading {
             isDone = value["done"]?.bool ?? false
         }
 
-        /// "2026-12-22T15:00", also with seconds.
+        func isStill(on now: Date, _ calendar: Calendar) -> Bool {
+            guard !isDone else { return false }
+            if isAllDay { return calendar.startOfDay(for: start) <= now && calendar.startOfDay(for: now) <= end ?? start }
+            return calendar.isDate(start, inSameDayAs: now) && (end ?? start) >= now
+        }
+
+        /// "2026-12-22T15:00", also with seconds, or "2026-12-22".
         private static func date(_ text: String?) -> Date? {
             guard let text else { return nil }
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
-            for format in ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss"] {
+            for format in ["yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd"] {
                 formatter.dateFormat = format
                 if let date = formatter.date(from: text) { return date }
             }

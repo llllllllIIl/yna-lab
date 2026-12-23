@@ -208,6 +208,18 @@ final class VoiceMorningTests: XCTestCase {
         ])
     }
 
+    func testWhatLastsAllDayComesLast() {
+        let agenda: [JSONValue] = [
+            ["title": "Compleanno di Sara", "start": "2026-12-22"],
+            ["title": "Fiera", "start": "2026-12-21", "end": "2026-12-22"],
+            ["title": "Vacanza", "start": "2026-12-23", "end": "2026-12-26"],
+            ["title": "Dentista", "start": "2026-12-22T10:00", "end": "2026-12-22T11:00"],
+        ]
+        XCTAssertEqual(MorningReading.sentences(agenda, now: now).dropFirst(2), [
+            "Oggi hai tre impegni.", "Alle 10: Dentista.", "Per tutto il giorno: Fiera.", "Per tutto il giorno: Compleanno di Sara.", "Buona giornata.",
+        ])
+    }
+
     func testAnEmptyDay() {
         XCTAssertEqual(MorningReading.sentences([], now: now).last, "Oggi non hai impegni in agenda. Buona giornata.")
     }

@@ -1,4 +1,3 @@
-import SwiftData
 import SwiftUI
 
 /// What can stand between Claude's words and the keys, one thing at a time, the most urgent first.
@@ -187,16 +186,10 @@ struct LostCard: View {
 
 /// The first things of the day, beside what Claude is saying in the morning call.
 struct DayCard: View {
-    @Query private var items: [AgendaItem]
-
-    init() {
-        let start = Calendar.current.startOfDay(for: Now.date)
-        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
-        _items = Query(filter: #Predicate<AgendaItem> { $0.start >= start && $0.start < end && !$0.done }, sort: \.start)
-    }
+    @Environment(AgendaStore.self) private var agenda
 
     var body: some View {
-        let next = items.filter { $0.end > Now.date }
+        let next = agenda.events(on: Now.date).filter { !$0.done && $0.end > Now.date }
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 Icon(.agenda, size: 20).foregroundStyle(Theme.light)
@@ -210,7 +203,7 @@ struct DayCard: View {
             }
             ForEach(next.prefix(3)) { item in
                 HStack(spacing: 12) {
-                    Text(item.start.formatted(Date.VerbatimFormatStyle.clock)).type(.key).foregroundStyle(Theme.light)
+                    Text(item.isAllDay ? "Oggi" : item.start.formatted(Date.VerbatimFormatStyle.clock)).type(.key).foregroundStyle(Theme.light)
                     Text(item.title).type(.secondary).foregroundStyle(Theme.text).lineLimit(1)
                     if item.priority { Icon(.flag, size: 14).foregroundStyle(Theme.light).accessibilityLabel("importante") }
                 }
