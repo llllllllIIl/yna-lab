@@ -42,15 +42,17 @@ struct RootView: View {
     }
 
     private var sections: some View {
-        ZStack {
+        // On each piece: a piece that says "not hidden" counts more than what is around it.
+        let isCovered = router.cover != nil || (call.isActive && call.isExpanded)
+        return ZStack {
             ForEach(AppTab.allCases) { tab in
                 if router.opened.contains(tab) {
                     let isInFront = router.tab == tab
                     SectionView(tab: tab)
-                        .environment(\.isInFront, isInFront && router.cover == nil && !(call.isActive && call.isExpanded))
+                        .environment(\.isInFront, isInFront && !isCovered)
                         .opacity(isInFront ? 1 : 0)
                         .allowsHitTesting(isInFront)
-                        .accessibilityHidden(!isInFront)
+                        .accessibilityHidden(!isInFront || isCovered)
                 }
             }
         }
@@ -60,10 +62,10 @@ struct RootView: View {
                 if call.isActive { CallBar().transition(.move(edge: .bottom).combined(with: .opacity)) }
                 if router.showsTabBar { TabBar().transition(.move(edge: .bottom).combined(with: .opacity)) }
             }
+            .accessibilityHidden(isCovered)
         }
         .animation(Theme.Motion.panel, value: router.showsTabBar)
         .ignoresSafeArea(.keyboard, edges: router.showsTabBar ? .bottom : [])
-        .accessibilityHidden(router.cover != nil || (call.isActive && call.isExpanded))
     }
 }
 

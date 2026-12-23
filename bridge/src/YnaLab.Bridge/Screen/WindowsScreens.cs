@@ -29,11 +29,13 @@ public sealed partial class WindowsScreens : IScreens
             .ThenBy(m => m.Rect.Left)
             .ThenBy(m => m.Rect.Top)
             .Select((m, i) => new ScreenInfo(i, m.Primary ? "Schermo principale" : $"Schermo {i + 1}",
-                m.Rect.Left, m.Rect.Top, m.Rect.Right - m.Rect.Left, m.Rect.Bottom - m.Rect.Top, m.Primary))
+                m.Rect.Left, m.Rect.Top, m.Rect.Right - m.Rect.Left, m.Rect.Bottom - m.Rect.Top, m.Primary, m.Name))
             .ToList();
     }
 
-    public Frame Capture(int index)
+    public Frame Capture(int index) => Capture(index, true);
+
+    public Frame Capture(int index, bool withPointer)
     {
         var screens = List();
         if (index < 0 || index >= screens.Count) throw new ArgumentOutOfRangeException(nameof(index));
@@ -43,7 +45,7 @@ public sealed partial class WindowsScreens : IScreens
         using (var g = Graphics.FromImage(bmp))
         {
             g.CopyFromScreen(s.X, s.Y, 0, 0, new Size(s.Width, s.Height), CopyPixelOperation.SourceCopy);
-            DrawCursor(g, s);
+            if (withPointer) DrawCursor(g, s);
         }
 
         var bytes = new byte[s.Width * s.Height * 4];

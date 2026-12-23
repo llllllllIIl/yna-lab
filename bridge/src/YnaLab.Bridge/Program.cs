@@ -11,11 +11,14 @@ using YnaLab.Bridge.Events;
 using YnaLab.Bridge.History;
 using YnaLab.Bridge.Media;
 using YnaLab.Bridge.Screen;
+using YnaLab.Bridge.Screen.Video;
 using YnaLab.Bridge.Security;
 using YnaLab.Bridge.Setup;
 using YnaLab.Bridge.SystemInfo;
 using YnaLab.Bridge.Voice;
 
+if (args is [VoiceWorker.Argument, var voices])
+    return VoiceWorker.Run(voices);
 if (args.Contains("--install-startup"))
     return StartupInstaller.Install(Environment.ProcessPath!);
 if (args.Contains("--uninstall-startup"))
@@ -46,6 +49,7 @@ builder.Services.AddSingleton<ChatGate>();
 builder.Services.TryAddSingleton<IScreens, WindowsScreens>();
 builder.Services.TryAddSingleton<IInputInjector, WindowsInputInjector>();
 builder.Services.AddSingleton<ScreenHub>();
+builder.Services.AddVideo();
 builder.Services.TryAddSingleton<IMediaSessions, WindowsMediaSessions>();
 builder.Services.TryAddSingleton<IMediaController, MediaMonitor>();
 builder.Services.TryAddSingleton<IMusicLauncher, WindowsMusicLauncher>();
@@ -86,6 +90,7 @@ app.MapMedia();
 app.MapAudio();
 app.MapScreens();
 ScreenHub.Map(app);
+app.MapVideo();
 app.MapPhoneFrames();
 ChatHub.Map(app);
 app.MapEvents();

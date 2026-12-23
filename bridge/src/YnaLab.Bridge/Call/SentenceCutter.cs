@@ -87,7 +87,7 @@ public sealed class SentenceCutter
             }
             if (c is ':' or ';' or ',')
             {
-                var enough = c == ',' ? (_first ? 90 : 140) : (_first ? 30 : 60);
+                var enough = c == ',' ? (_first ? 40 : 140) : (_first ? 25 : 60); // the first words come sooner, the others sound better whole
                 if (i >= enough && i + 1 < text.Length && char.IsWhiteSpace(text[i + 1])) return i + 1;
                 continue;
             }

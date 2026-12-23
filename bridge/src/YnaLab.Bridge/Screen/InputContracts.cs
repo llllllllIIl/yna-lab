@@ -10,20 +10,24 @@ public interface IInputInjector
     void Click(int x, int y, MouseButton b, int count = 1);
     /// <summary>deltaY in wheel notches: negative scrolls down, as on a phone swipe up.</summary>
     void Scroll(int x, int y, int deltaY);
+    /// <summary>Where the pointer is, in 1/120 of a notch: up and right are positive.</summary>
+    void Wheel(int dx, int dy);
     void Text(string text);
-    void Key(string combo);
+    void Key(string combo, int count = 1);
 }
 
 /// <summary>Windows virtual-key codes the phone may send.</summary>
 public enum VirtualKey : ushort
 {
     Backspace = 0x08, Tab = 0x09, Enter = 0x0D, Shift = 0x10, Control = 0x11, Alt = 0x12, Escape = 0x1B,
-    Space = 0x20, PageUp = 0x21, PageDown = 0x22, End = 0x23, Home = 0x24,
-    Left = 0x25, Up = 0x26, Right = 0x27, Down = 0x28, Delete = 0x2E,
+    CapsLock = 0x14, Space = 0x20, PageUp = 0x21, PageDown = 0x22, End = 0x23, Home = 0x24,
+    Left = 0x25, Up = 0x26, Right = 0x27, Down = 0x28, PrintScreen = 0x2C, Insert = 0x2D, Delete = 0x2E,
     D0 = 0x30, D1, D2, D3, D4, D5, D6, D7, D8, D9,
     A = 0x41, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
-    Win = 0x5B,
+    Win = 0x5B, Menu = 0x5D,
     F1 = 0x70, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    VolumeMute = 0xAD, VolumeDown, VolumeUp, NextTrack, PreviousTrack, PlayPause = 0xB3,
+    Plus = 0xBB, Comma, Minus, Period,
 }
 
 public static class ScreenMath
@@ -50,6 +54,11 @@ public static class KeyParser
         ["delete"] = VirtualKey.Delete, ["up"] = VirtualKey.Up, ["down"] = VirtualKey.Down, ["left"] = VirtualKey.Left,
         ["right"] = VirtualKey.Right, ["home"] = VirtualKey.Home, ["end"] = VirtualKey.End, ["pageup"] = VirtualKey.PageUp,
         ["pagedown"] = VirtualKey.PageDown, ["space"] = VirtualKey.Space,
+        ["insert"] = VirtualKey.Insert, ["printscreen"] = VirtualKey.PrintScreen, ["menu"] = VirtualKey.Menu, ["capslock"] = VirtualKey.CapsLock,
+        ["mute"] = VirtualKey.VolumeMute, ["volumedown"] = VirtualKey.VolumeDown, ["volumeup"] = VirtualKey.VolumeUp,
+        ["next"] = VirtualKey.NextTrack, ["previous"] = VirtualKey.PreviousTrack, ["playpause"] = VirtualKey.PlayPause,
+        // The sign "+" already joins the keys.
+        ["plus"] = VirtualKey.Plus, ["minus"] = VirtualKey.Minus, ["comma"] = VirtualKey.Comma, ["period"] = VirtualKey.Period,
     };
 
     /// <summary>"ctrl+c", "alt+tab", "f12", "win+d": modifiers first, then the key, pressed in that order.</summary>
