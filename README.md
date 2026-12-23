@@ -18,6 +18,16 @@ and a voice call with Claude that sees the screen and uses it for you.</p>
 
 ---
 
+<p align="center">
+  <a href="docs/screenshots/calls.webp"><img src="docs/screenshots/calls.webp" width="18%" alt="Calls: call Claude on the PC or from the phone"></a>
+  <a href="docs/screenshots/pc.webp"><img src="docs/screenshots/pc.webp" width="18%" alt="PC: status, live screen and actions"></a>
+  <a href="docs/screenshots/screen.webp"><img src="docs/screenshots/screen.webp" width="18%" alt="The PC's screen used from the phone, with the trackpad"></a>
+  <a href="docs/screenshots/music.webp"><img src="docs/screenshots/music.webp" width="18%" alt="Music: remote for the PC's Spotify"></a>
+  <a href="docs/screenshots/alarms.webp"><img src="docs/screenshots/alarms.webp" width="18%" alt="Alarms that ring like a call"></a>
+</p>
+
+<p align="center"><sub>The app in the iPhone simulator, with a pretend PC and made-up data. The interface is in Italian.</sub></p>
+
 ## Features
 
 | | |
