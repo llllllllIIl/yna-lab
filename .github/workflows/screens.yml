@@ -1,0 +1,54 @@
+name: Pictures and gestures
+
+# On request, because it takes about an hour: every screen on three sizes of iPhone and every gesture, against a pretend
+# PC (ios/Demo).
+on: workflow_dispatch
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  XCODE: /Applications/Xcode_26.3.app
+
+jobs:
+  pictures:
+    name: ${{ matrix.type }}
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [iPhone-17-Pro, iPhone-SE-3rd-generation, iPhone-17-Pro-Max]
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ios/Demo/build.sh ${{ matrix.type }} ios/out
+      - name: Pictures
+        run: ios/Demo/screens.sh "$SIM" ios/out/screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-${{ matrix.type }}
+          path: ios/out
+          if-no-files-found: ignore
+
+  gestures:
+    name: Gestures
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: ios/Demo/build.sh iPhone-17-Pro ios/out
+      - name: Gestures
+        run: ios/Demo/gestures.sh "$SIM" ios/out/gestures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gestures
+          path: ios/out
+          if-no-files-found: ignore
