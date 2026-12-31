@@ -109,7 +109,7 @@ The same tests run on Windows for every push and pull request that touches the b
 The app is built and its unit tests run on every push that touches it (`.github/workflows/ios.yml`). The gestures and a picture of every screen on three sizes of iPhone, all against a pretend PC (`ios/Demo`), run on request (`.github/workflows/screens.yml`).
 From `main` each build becomes a release, and AltStore offers it as an update.
 
-**Use of AI:** I built this project with Claude Code. I decided what it should do; the AI wrote much of the code, the tests and these docs.
+I built this project with a lot of help from AI (Claude Code).
 
 | Folder | Contents |
 |---|---|
