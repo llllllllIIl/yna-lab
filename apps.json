@@ -1,0 +1,58 @@
+{
+  "name": "YNA Lab",
+  "subtitle": "Il tuo PC e Claude, sul telefono.",
+  "iconURL": "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/ios/YNALab/Resources/Assets.xcassets/AppIcon.appiconset/icon.png",
+  "website": "https://github.com/llllllllIIl/yna-lab",
+  "tintColor": "#22B0FF",
+  "featuredApps": [
+    "com.ynalab.app"
+  ],
+  "apps": [
+    {
+      "name": "YNA Lab",
+      "bundleIdentifier": "com.ynalab.app",
+      "developerName": "llllllllIIl",
+      "subtitle": "Chiama Claude, usa il PC, riordina le foto.",
+      "localizedDescription": "Parla con Claude, guarda e usa lo schermo del PC, sveglie, agenda, musica e foto.",
+      "iconURL": "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/ios/YNALab/Resources/Assets.xcassets/AppIcon.appiconset/icon.png",
+      "tintColor": "#22B0FF",
+      "category": "utilities",
+      "screenshots": [
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/agenda.webp",
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/alarms.webp",
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/call.webp",
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/claude.webp",
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/music.webp",
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/pc.webp",
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/photos.webp",
+        "https://raw.githubusercontent.com/llllllllIIl/yna-lab/main/docs/screenshots/screen.webp"
+      ],
+      "versions": [
+        {
+          "version": "2.0.16",
+          "buildVersion": "16",
+          "date": "2026-12-31T16:17:03Z",
+          "localizedDescription": "- Grafica tutta nuova, blu e al neon, in ogni pagina.\n- Chiamate rifatte: Claude ascolta mentre parli, si interrompe se lo interrompi, usa una voce naturale e mostra foto, chat e permessi durante la chiamata.\n- In chiamata Claude legge le chat del PC, ci risponde, aggiunge impegni e mette sveglie.\n- Pagina Claude: tutte le chat del PC, con immagini e domande a cui rispondere dal telefono, e un avviso quando una chat ha qualcosa da mostrarti.\n- Schermo del PC in video e non più a singole immagini, quindi più fluido, con il dito che muove il puntatore come un trackpad.\n- Foto: lo scorrimento non ingrandisce più le immagini, con cestino e annulla.\n- Musica: si sente anche a schermo spento, con i tasti nella schermata di blocco e un equalizzatore da piegare con il dito.\n- Agenda e sveglie: scrivi \"dentista giovedì alle 15\", impegni che si ripetono, sveglie che suonano come una chiamata.\n- Collegamento al PC con un codice da inquadrare; l'app trova da sola la strada più veloce, in casa e fuori.",
+          "downloadURL": "https://github.com/llllllllIIl/yna-lab/releases/download/v2.0.16/YNALab.ipa",
+          "size": 10247105,
+          "sha256": "2bd61da8b1412b075cc0105ae9c125583ed4fc10f14be0b4f2857792ec6995e5",
+          "minOSVersion": "26.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSAlarmKitUsageDescription": "Le sveglie di YNA Lab suonano come una chiamata in arrivo.",
+          "NSCalendarsFullAccessUsageDescription": "YNA Lab mostra nell'agenda anche gli impegni del calendario dell'iPhone, senza modificarli.",
+          "NSCameraUsageDescription": "La fotocamera serve per inquadrare il codice sul PC e per far vedere qualcosa a Claude durante la chiamata.",
+          "NSLocalNetworkUsageDescription": "YNA Lab si collega al programma sul tuo PC nella rete di casa.",
+          "NSMicrophoneUsageDescription": "Il microfono serve per parlare con Claude durante la chiamata.",
+          "NSPhotoLibraryAddUsageDescription": "YNA Lab salva nelle Foto le immagini delle chat che scegli di tenere.",
+          "NSPhotoLibraryUsageDescription": "YNA Lab ti mostra foto e video per riordinarli e usa la foto che scegli come volto di Claude.",
+          "NSSpeechRecognitionUsageDescription": "Il riconoscimento vocale trasforma quello che dici in testo per Claude."
+        }
+      }
+    }
+  ],
+  "news": []
+}
