@@ -95,7 +95,7 @@ The same tests run on Windows for every push and pull request that touches the b
 
 The app is built and tested on every push that touches it (`.github/workflows/ios.yml`): XcodeGen → simulator tests → `YNALab.ipa` in the **latest** release.
 
-**Use of AI:** I built this project with Claude Code. I decided what it should do; the AI wrote much of the code, the tests and these docs.
+I built this project with a lot of help from AI (Claude Code).
 
 | Folder | Contents |
 |---|---|
